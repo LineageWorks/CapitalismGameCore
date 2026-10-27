@@ -1,6 +1,7 @@
 # Capitalism Core Simulator
 
-This directory contains the first headless C++ draft of the game's simulation core.
+This repository contains the game's headless C++ simulation prototype and its
+design and experiment documents.
 
 The current executable is a headless C++17 prototype of the revised factory-module simulation. Factories have a cell budget (up to 20 cells) and can contain inventory, market-input, manufacturing, internal-transfer, and B2B/B2C sale modules.
 
@@ -87,10 +88,10 @@ On Windows, the equivalent commands can be run from Visual Studio's developer te
 
 The simulation core exposes `Simulation::save(std::ostream&)` and
 `Simulation::load(std::istream&)`; the CLI wraps these with named slots and
-safe replacement. The current format is version 3; version-1 and version-2
-saves are still readable. Serialized state includes inventory valuation,
-reservations, active batches, shipments, fractional-demand carry, starting
-capital, terminal outcome, accounting totals, and deterministic ID counters.
+safe replacement. The current format is version 5; versions 1–4 are still
+readable. Serialized state includes inventory valuation, reservations, active
+batches, shipments, fractional-demand carry, starting capital, terminal
+outcome, accounting totals, and deterministic ID counters.
 Unknown future versions and malformed/truncated saves are rejected.
 
 The current scenario represents one single-player region. Its goods market
@@ -119,10 +120,9 @@ final allocated module/product in stable order. COGS is reported for sold goods 
 expenses already occur at purchase, delivery, and production dispatch, so COGS
 is not charged a second time.
 
-This is intentionally independent of Unreal Engine for now. Engine integration is deferred while the headless simulation is developed and exercised through the CLI.
-
-Current development priority is instead the headless playable operations loop:
-see [NEXT_MILESTONE.md](NEXT_MILESTONE.md). The CLI is intended for both human
-play and deterministic AI-agent testing, with a stable machine-readable mode.
-The simulation remains engine- and GUI-independent while we grow it as a CLI
-game. Engine/UI integration is deferred until the core is clearer through play.
+This is intentionally independent of Unreal Engine for now. The headless
+playable operations loop is implemented in the current Linux prototype;
+Windows and Proton verification remain outstanding. The next simulation work
+is [demand calibration and bottleneck reporting](NEXT_SIMULATION_MILESTONE.md).
+The CLI remains available for human play and deterministic agent testing.
+Engine/UI integration is deferred until the simulation is clearer through play.

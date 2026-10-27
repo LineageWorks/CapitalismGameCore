@@ -178,6 +178,14 @@ The initial release is single-player. A post-launch Consumer Market expansion is
 
 ## Technical Roadmap
 
+**Prototype status:** The headless simulation and CLI are implemented and are
+being extended through [demand calibration and bottleneck reporting](NEXT_SIMULATION_MILESTONE.md).
+Phase 0 is partial: the engine remains unselected (Unreal Engine 5 is the
+leading candidate), and Windows/Proton validation is outstanding. Phase 1 is
+implemented for the current prototype scope; the 3D vertical slice in Phase 2
+has not started. The phases below describe intended production work, not a
+claim that each phase is still untouched.
+
 ### Platform Strategy
 
 The primary target is a native Windows build. Linux support will be provided through Proton, so the game should be designed as a Windows application that avoids unnecessary Windows-only dependencies.
@@ -300,7 +308,7 @@ Testing should begin with the simulation core rather than waiting for the 3D wor
 
 ### Production Milestones
 
-#### Phase 0 — Technical Decisions and Risk Spikes
+#### Phase 0 — Technical Decisions and Risk Spikes (incomplete)
 
 - Select the engine and licensing model.
 - Define minimum and recommended PC specifications.
@@ -311,17 +319,18 @@ Testing should begin with the simulation core rather than waiting for the 3D wor
 
 **Exit criteria:** the project builds on Windows, launches through Proton, and can save and reload a small test scene.
 
-#### Phase 1 — Headless Simulation Prototype
+#### Phase 1 — Headless Simulation Prototype (implemented for current scope; calibration continues)
 
 - Implement simulation time and fixed ticks.
 - Add products, recipes, facilities, inventories, companies, money, and basic wholesale demand.
 - Implement purchase, production, sale, and accounting flows.
-- Add seeded randomness and automated tests.
+- Use deterministic scenario fixtures and automated tests; introduce seeded
+  randomness when stochastic systems are added.
 - Run the simulation without loading the 3D world.
 
 **Exit criteria:** a small economy can run for an extended period and produce explainable, repeatable results.
 
-#### Phase 2 — One-Region Production and Wholesale Vertical Slice
+#### Phase 2 — One-Region Production and Wholesale Vertical Slice (not started)
 
 - Add regional material purchasing, warehouses, shipments, transport capacity, and delivery times.
 - Add one region, one player company, the furniture production chain, and abstract wholesale sales.

@@ -61,9 +61,12 @@ conditions as part of this milestone. Do not add a special agent-only view.
 
 Track per `(channel, product)` at least:
 
-- demand offered during the interval;
+- configured/base demand before offer response;
+- price/quality-adjusted potential demand after the current demand rule and
+  deterministic fractional carry are applied;
 - units sold;
-- unfilled demand;
+- unmet demand: adjusted potential demand left after eligible outlets have
+  served as much as their stock and handling capacity allow;
 - the effective demand/price inputs needed to explain the result.
 
 Provide a read-only CLI report, for example `market` or `market <product>`,
@@ -71,6 +74,14 @@ with deterministic ordering in text and JSONL. Keep cumulative totals separate
 from interval totals and make reset/window semantics explicit. Preserve the
 current high-level summary fields for compatibility unless a versioned output
 change is deliberately chosen.
+
+Document that current B2C quality premiums affect effective offer ranking and
+demand, while sales revenue uses the configured nominal offer price. In a
+competitive market, report demand once for the shared `(channel, product)`
+market; do not sum the same potential demand once per seller. Keep per-firm
+sales as a separate breakdown. If intervals are measured by sampling each
+tick, state that explicitly; only persist counters if the player-facing report
+needs interval history across save/load.
 
 Add bottleneck evidence that distinguishes at least:
 
@@ -98,8 +109,10 @@ final hashes. Change one factor at a time. Cover:
 - the default one-company scenario and the three-company competition scenario.
 
 For each run, capture firm and market-wide profit, cash, units sold by product
-and channel, offered/unfilled demand, production/purchases/transfers, labor
-skill, blocked ticks or equivalent utilization evidence, and terminal outcome.
+and channel, base and adjusted potential demand, unmet demand, production,
+purchases, transfers, labor skill, and terminal outcome. Measure blocked ticks
+by observing each tick or by adding explicit deterministic counters; do not
+infer interval frequency from a single point-in-time module status.
 Keep raw results in CSV or another stable machine-readable artifact and write a
 short interpretation that separates measurements from hypotheses.
 

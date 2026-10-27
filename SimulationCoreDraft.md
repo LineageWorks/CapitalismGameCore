@@ -1,5 +1,13 @@
 # Simulation Core Draft
 
+> **Historical planning draft.** This records the initial delegated design
+> review and predates many implemented systems. Its deferred lists, milestones,
+> and backlog describe the prototype at that time; do not use them as current
+> status. See [GAME_SUMMARY.md](GAME_SUMMARY.md),
+> [NEXT_MILESTONE.md](NEXT_MILESTONE.md), and
+> [NEXT_SIMULATION_MILESTONE.md](NEXT_SIMULATION_MILESTONE.md) for current
+> direction and status.
+
 ## Review Status
 
 This document records the reviewed findings from a delegated planning task assigned to GPT-6-Astra.
@@ -148,9 +156,11 @@ For the current furniture prototype, retain a deterministic scenario demand fixt
 - `UWorldSubsystem` is a suitable Unreal owner for the simulation instance, but the integration should be confirmed during the Unreal linkage spike rather than assumed before the first prototype.
 - The first standalone runner may use a small project-local build target. Do not introduce a large build-system abstraction until the shared-source workflow is proven.
 
-### Deferred
+### Deferred in the original first slice
 
-The following systems are deliberately excluded from the first simulation slice:
+At the time of this original plan, the following systems were excluded from the
+first simulation slice. Some have since been implemented in prototype form;
+this list is historical, not a statement of current implementation status.
 
 - Individual workers and skill progression
 - Equipment failures and maintenance
@@ -165,7 +175,9 @@ The following systems are deliberately excluded from the first simulation slice:
 - Individual consumers
 - Full world generation
 
-These systems can be added after the first chain proves that the core decisions are understandable and enjoyable.
+The original plan proposed revisiting these systems after the first chain
+proved understandable and enjoyable. Current implementation status is
+documented in [GAME_SUMMARY.md](GAME_SUMMARY.md).
 
 ## Architecture
 
@@ -501,7 +513,7 @@ Run an initial stress scenario around 1,000 production lines and 10,000 active s
 
 Do not optimize by skipping economic ticks. First profile the single-threaded model, then optimize the highest-cost systems.
 
-## Milestones and Backlog
+## Original Milestones and Backlog (historical)
 
 ### M0 — Shared Build and Platform Spike
 

@@ -23,7 +23,11 @@ simulation, or multiplayer. If a later test genuinely needs interactive GUI
 input, inspect the UI and application toolkit in `~/projects/LatticeDesktop/`
 before choosing or building one.
 
-## Concrete implementation plan
+## Original implementation plan (historical)
+
+The following sections record the original plan and acceptance criteria. They
+are retained for context; completed items are not current tasks. For current
+work, use [NEXT_SIMULATION_MILESTONE.md](NEXT_SIMULATION_MILESTONE.md).
 
 ### Implementation layout
 
@@ -224,12 +228,14 @@ now enforced, exposed through CLI status, and preserved in versioned saves.
   arbitrary command complexity. Agents should help expose exploitable or
   confusing rules, not drive design toward automation for its own sake.
 
-## Completed robustness follow-up
+## Delivered follow-up (historical notes)
 
-- Added version-3 stream-based save/load, including cost valuation, reservations,
-  batches in progress, and shipments in transit.
-- Added terminal victory/defeat handling and outcome persistence. Version-1 and
-  version-2 saves remain readable.
+- Added stream-based save/load, including cost valuation, reservations, batches
+  in progress, and shipments in transit. The format has since advanced to
+  version 5; version 1–4 compatibility is documented in [README.md](README.md).
+- Added terminal victory/defeat handling and outcome persistence. The current
+  loader supports save versions 1–5; see [README.md](README.md) for current
+  format details.
 - Added save corruption/version rejection tests and deterministic continuation
   checks after restore.
 - Added a 10,000-tick save/resume soak test with inventory capacity/value
@@ -246,8 +252,8 @@ now enforced, exposed through CLI status, and preserved in versioned saves.
   action trace, final score, outcome, and state hash.
 - Replaced per-tick integer price-demand truncation with deterministic
   fixed-point fractional demand carried across ticks and a continuous inverse-
-  price curve on both sides of the reference price; save format 2 preserves the
-  carry and remains able to read format-1 saves.
+  price curve on both sides of the reference price. Fractional carry is part of
+  the current version-5 save format.
 
 Windows-side verification is deferred. The simulation core remains independent
 of filesystem paths while the CLI owns slot storage policy.

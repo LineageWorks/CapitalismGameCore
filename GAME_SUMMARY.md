@@ -49,7 +49,7 @@ The design distinguishes three functions:
 - **Wholesale/B2B market:** buys products from the player's sale points according to demand and price.
 - **Local B2C sell point:** provides a simple way to sell finished goods into regional consumer demand without requiring a player-operated store.
 
-The base game should use simple, automatic market behavior. The prototype's initial price response keeps configured demand as a cap at or below the reference price, then reduces demand proportionally as price rises above it. When multiple sale points offer the same product, the cheapest active offer sets the demand level and is served first. Sale and internal-transfer cells share their handling throughput across products; product priority rotates deterministically by tick to avoid permanent enum-order starvation. These are prototype rules, not a final economic model. A possible post-launch Consumer Market expansion could add player-operated supermarkets and other stores, more control over consumer prices, retail competition, customer catchments, and targeted deliveries. The timing and scope remain subject to the base game's release and reception.
+The base game should use simple, automatic market behavior. The current prototype uses the continuous demand curve `base demand × (2 × reference price) / (reference price + effective offer price)`; fractional demand carries across ticks. In B2C, quality changes the effective offer price by demographic segment. The cheapest effective offer sets potential demand for that segment and is served first; equal-price sellers rotate priority deterministically. Sale and internal-transfer cells share handling throughput across products, with product priority rotating by tick. These are prototype rules, not a final economic model. A possible post-launch Consumer Market expansion could add player-operated supermarkets and other stores, more control over consumer prices, retail competition, customer catchments, and targeted deliveries. The timing and scope remain subject to the base game's release and reception.
 
 Regional demand should be aggregated rather than simulating individual people. Demand can eventually reflect resident population, household profiles, cultural and food preferences, tourism potential, seasonality, and scheduled events such as sports matches or festivals. These factors can influence wholesale and B2C demand while remaining inspectable by the player.
 
@@ -88,14 +88,20 @@ The recipe catalog includes experimental alternatives for boards and chairs. Bul
 
 ## Recommendations for the Next Simulation Work
 
-1. Tune demographic shares and quality-versus-price preferences using multiple competing firms and controlled product grades.
-2. Decide how demographics should emerge from population, tourism, and events rather than fixed regional shares.
-3. Define transport costs and decide whether current delayed transfers should become route/vehicle-based logistics.
-4. Keep regional demand separate from sale-point behavior so population and event effects can be added without redesigning factories.
-5. Continue keeping financial reports clear about cash, expenses, revenue, and internal transfers; preserve deterministic, small test scenarios.
+The active next milestone is [Demand Calibration and Bottleneck Reporting](NEXT_SIMULATION_MILESTONE.md): define trustworthy product/channel demand metrics, expose constraint evidence, and calibrate demand against production capacity with paired deterministic runs.
+
+Follow-on candidates, in order of demonstrated need:
+
+1. Tune demographic shares and quality-versus-price preferences using controlled product grades and competing firms.
+2. Decide how regional demographics should emerge from population, tourism, and events.
+3. Decide whether delayed transfers need route- or vehicle-based logistics; retain clear transport-cost reporting.
+4. Keep regional demand separate from sale-point behavior so population and event effects do not require redesigning factories.
 
 ## Related Documents
 
 - [Game Design Document](GAME_DESIGN_DOCUMENT.md)
 - [Simulation Core Draft](SimulationCoreDraft.md)
 - [Chair Recipe Experiment](RECIPE_EXPERIMENT.md)
+- [Current headless milestone](NEXT_MILESTONE.md)
+- [Next simulation milestone](NEXT_SIMULATION_MILESTONE.md)
+- [6,000-tick play review](PLAY_REVIEW.md)

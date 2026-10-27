@@ -1,8 +1,17 @@
 # Game Run Reviewer Instructions
 
-Use this guide when reviewing an agent-controlled Capitalism simulation run. Save each completed review as a Markdown file in this project's `game-reviews/` directory. That directory is the canonical review archive for the development team and is independent of plainroot-agent-memory.
+Use this guide when reviewing an agent-controlled Capitalism simulation run.
+Save each completed review as a Markdown file in this project's
+`game-reviews/` directory. That directory is the team's canonical local review
+archive and is intentionally Git-ignored; it is independent of
+plainroot-agent-memory.
 
-Name files `YYYY-MM-DD_<scenario>_<run-id>.md`, using lowercase kebab-case for the scenario and a short unique run identifier. Start from the format in [`game-reviews/README.md`](game-reviews/README.md). Keep reviews concise, evidence-based, and useful for comparing runs. Do not save full transcripts, credentials, or entire JSONL logs.
+Name new files `YYYY-MM-DD-<scenario>-<run-id>.md`, using lowercase
+kebab-case for the scenario and a short unique run identifier. Existing review
+filenames are retained as legacy records. Start from the format in
+[`game-reviews/README.md`](game-reviews/README.md). Keep reviews concise,
+evidence-based, and useful for comparing runs. Do not save full transcripts,
+credentials, or entire JSONL logs.
 
 Use plainroot-agent-memory only for separate agent context such as a concise handoff or a note pointing to a review file. Do not treat memory records as the review archive, and do not maintain competing copies of the same review there. The review file should remain complete and understandable without the memory service.
 

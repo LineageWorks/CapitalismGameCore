@@ -1,5 +1,11 @@
 # Chair Recipe Experiment
 
+> **Historical benchmark:** The source revision for these runs was not
+> recorded. The original comparison did not model quality differences between
+> chairs; treat its results as evidence for that prototype configuration, not
+> as current-build balance values. See the active calibration plan in
+> [NEXT_SIMULATION_MILESTONE.md](NEXT_SIMULATION_MILESTONE.md).
+
 ## Setup
 
 Each run uses the default three-factory scenario for 10,000 ticks, with the
