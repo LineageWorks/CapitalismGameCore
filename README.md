@@ -1,0 +1,128 @@
+# Capitalism Core Simulator
+
+This directory contains the first headless C++ draft of the game's simulation core.
+
+The current executable is a headless C++17 prototype of the revised factory-module simulation. Factories have a cell budget (up to 20 cells) and can contain inventory, market-input, manufacturing, internal-transfer, and B2B/B2C sale modules.
+
+The current prototype models:
+
+- Logs, beams, cotton, textile, and chairs
+- Three factories with timber, textile, and furniture production
+- Single- and multi-input production recipes
+- Generic, liquid, and freezer storage compatibility with handling-unit capacity
+- Delayed market purchases and internal transfers with destination-capacity reservations
+- Optional per-handling-unit delivery costs, charged at dispatch and reported separately for market and internal shipments
+- B2B and B2C sales points, each connected to one or two inventories and limited by per-tick throughput
+- Aggregate per-product demand, continuous inverse-price response, sales, and unfilled market demand
+- B2C demand split across rich/middle-class/poor demographic segments (default 20/50/30); rich buyers value quality most, middle-class buyers favor price with some quality sensitivity, and poor buyers are strongly price-focused
+- Demographic quality premiums influence each segment's effective offer price; B2B demand remains price-only, and CLI status reports sales by demographic
+- Shared regional markets where equal-price outlets rotate sales priority by tick
+- Cash, revenue, purchasing/processing expenses, and transfer accounting
+- Terminal win/loss outcomes: win at $1,000,000 net profit over starting cash; lose on an unaffordable expense
+- Integer weighted-average product costs carried through purchases, transport, production, and sales; inventory reports unit cost and total value, while COGS is informational and not charged twice
+- Product quality (0–100) carried through market purchases, inventory blending, production, and internal transfers; output is 80% material quality and 20% labor skill
+- Labor skill starts at 50, is uncapped, gains one point every 1,000 completed production batches (never from idle time), and can be trained for $500 per point
+- Deterministic state hashing
+- Versioned simulation save/load through caller-owned C++ streams (format version 5; versions 1–4 remain readable)
+- A command-line scenario runner and buildable test target
+
+## Build
+
+```bash
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Start the interactive CLI:
+
+```bash
+./build/simulation_runner
+```
+
+The runner starts the three-factory scenario. Simulation/game commands are
+unprefixed, such as `status`, `factories`, `recipes`, `factory 3`, `shipments`,
+and `tick 10`. Simulation time advances only when a `tick` command is entered.
+Runner-control commands use `/`: `/help` and `/quit`.
+
+Agents can inspect the recipe catalog with `recipes` and change a manufacturing
+module's recipe with `recipe <module-id> <recipe-id>`. In the chair-market
+prototype, `build <company-id> <chair-recipe-id>` constructs a standard
+two-line chair factory supplied by the input market and connected to regional
+chair sales. Construction costs $25,000 and requires the company to retain at
+least $10,000 afterward. This builder intentionally supports chair recipes
+using beams and textiles; it is not yet a general-purpose factory designer.
+
+Named save slots use `/save <slot>` and `/load <slot>` (for example,
+`/save before-expansion`). Slots are stored as versioned `.sav` files in the
+runner's `saves` directory. Slot names are case-insensitive and may contain
+letters, digits, underscores, and hyphens. The slash prefix is reserved for
+runner controls (including future commands such as `/options`); game commands
+remain unprefixed.
+
+For agent clients, use JSON Lines responses (one JSON object per command):
+
+```bash
+./build/simulation_runner --jsonl
+```
+
+Commands are the same in both modes; JSONL mode writes no banner or progress
+text to stdout. Each response includes a schema version, success/error result,
+current tick, and deterministic state hash. A single `tick` command is limited
+to 1,000,000 ticks.
+
+To start the three-firm recipe competition experiment instead of the default
+single-company scenario:
+
+```bash
+./build/simulation_runner --scenario recipe-competition
+```
+
+Economy, Standard, and Express firms each operate two chair-production lines
+and compete for the same regional demand. Equal-price priority rotates so
+creation order does not permanently favor a seller. The scenario can also run
+in JSONL mode by combining the options.
+
+On Windows, the equivalent commands can be run from Visual Studio's developer terminal or another CMake-capable environment.
+
+The simulation core exposes `Simulation::save(std::ostream&)` and
+`Simulation::load(std::istream&)`; the CLI wraps these with named slots and
+safe replacement. The current format is version 3; version-1 and version-2
+saves are still readable. Serialized state includes inventory valuation,
+reservations, active batches, shipments, fractional-demand carry, starting
+capital, terminal outcome, accounting totals, and deterministic ID counters.
+Unknown future versions and malformed/truncated saves are rejected.
+
+The current scenario represents one single-player region. Its goods market
+abstracts outside suppliers, and B2B/B2C demand follows a simple inverse-price
+curve: `base demand × (2 × reference price) / (reference price + offer price)`.
+This responds continuously to discounts and premiums, approaches twice the base
+demand for free goods, and never collapses to zero just because a per-tick
+fraction was rounded down. Fractional demand accumulates across ticks at
+fixed-point precision.
+The prototype does not simulate logging, mining, extraction, player-operated
+retail, or individual consumers. Regional price/quality differences,
+resource-industry expansions, a Consumer Market expansion, multiplayer trade,
+and a stock market are future design directions, not implemented systems.
+
+The prototype objective is to earn at least $1,000,000 net profit over starting
+cash. The company loses immediately when it attempts a purchase, delivery, or
+production charge it cannot afford. Once either outcome occurs, simulation
+ticks stop; the player can still inspect or save the final state, or load an
+earlier save.
+
+Product costing is intentionally a deterministic prototype rule: inventory uses
+integer weighted-average costs; market and internal delivery fees are added to
+the goods' carrying value; a batch's input value plus processing cost is spread
+over its physical output units, with any integer remainder assigned to the
+final allocated module/product in stable order. COGS is reported for sold goods but is informational—the cash
+expenses already occur at purchase, delivery, and production dispatch, so COGS
+is not charged a second time.
+
+This is intentionally independent of Unreal Engine for now. Engine integration is deferred while the headless simulation is developed and exercised through the CLI.
+
+Current development priority is instead the headless playable operations loop:
+see [NEXT_MILESTONE.md](NEXT_MILESTONE.md). The CLI is intended for both human
+play and deterministic AI-agent testing, with a stable machine-readable mode.
+The simulation remains engine- and GUI-independent while we grow it as a CLI
+game. Engine/UI integration is deferred until the core is clearer through play.
