@@ -1,4 +1,13 @@
-# Next Milestone: Playable Headless Operations Loop
+# Headless Operations Loop: Completed Milestone
+
+**Status:** Implemented in the current Linux prototype. The runner, human and
+JSONL interfaces, operational actions, named saves, three-firm competition
+scenario, and deterministic scripted-agent replay are present. Windows build
+and Proton verification remain outstanding. The original plan below is
+retained as a record of the scope and acceptance criteria; its implementation
+steps are no longer the active roadmap.
+
+The next simulation milestone is [Demand Calibration and Bottleneck Reporting](NEXT_SIMULATION_MILESTONE.md).
 
 ## Purpose
 
@@ -80,9 +89,10 @@ into JSON. Do not include timestamps, memory addresses, or other nondeterministi
 fields.
 
 Supported actions include `tick`, module enable/disable, sale-price change,
-manufacturing recipe selection, and paid labor training. Actions use existing
-`Simulation` methods; invalid IDs/types/values return a failed result without
-partial mutation. No action creates or deletes factories/modules in this pass.
+manufacturing recipe selection, paid labor training, and constrained chair
+factory construction. Actions use existing `Simulation` methods; invalid
+IDs/types/values return a failed result without partial mutation. General
+factory/module placement and wiring remain future work.
 
 ### Step 1 — Define the CLI interaction contract
 
