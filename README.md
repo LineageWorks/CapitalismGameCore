@@ -1,5 +1,8 @@
 # Capitalism Core Simulator
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the fork, branch, build, and pull
+request workflow.
+
 This repository contains the game's headless C++ simulation prototype and its
 design and experiment documents.
 
