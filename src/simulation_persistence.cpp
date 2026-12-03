@@ -593,7 +593,7 @@ Simulation Simulation::load(std::istream& in)
                 throw std::runtime_error("invalid sale price in simulation save");
         if (value.active_batch) {
             const auto& batch = *value.active_batch;
-            if (value.type != ModuleType::Manufacturing || batch.finish_tick <= simulation.tick_ || batch.start_tick > simulation.tick_)
+            if (value.type != ModuleType::Manufacturing || batch.finish_tick <= batch.start_tick || batch.start_tick > simulation.tick_)
                 throw std::runtime_error("invalid active batch timing in simulation save");
             for (const auto& allocation : batch.output_allocations) {
                 if (std::find(value.output_inventories.begin(), value.output_inventories.end(), allocation.first) == value.output_inventories.end())
@@ -615,7 +615,7 @@ Simulation Simulation::load(std::istream& in)
     }
     for (const auto& shipment : simulation.shipments_) {
         const auto& value = shipment.second;
-        if (value.arrival_tick <= simulation.tick_ || value.dispatch_tick > simulation.tick_ ||
+        if (value.arrival_tick <= value.dispatch_tick || value.dispatch_tick > simulation.tick_ ||
             !simulation.modules_.count(value.destination_inventory) || !simulation.modules_.at(value.destination_inventory).inventory)
             throw std::runtime_error("shipment destination or timing is invalid in save");
         if (value.source_inventory && (!simulation.modules_.count(*value.source_inventory) ||

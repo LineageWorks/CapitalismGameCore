@@ -177,6 +177,97 @@ void test_market_purchase_delivery_and_cash_accounting()
         "received market stock should capitalize goods price and freight into product cost");
 }
 
+void test_failed_delivery_keeps_stock_and_counters_consistent()
+{
+    constexpr auto quantity = std::numeric_limits<Quantity>::max() / 100 + 1;
+    BasicNetwork network;
+    auto& simulation = network.simulation;
+    const auto storage = simulation.add_inventory_cell(network.factory, "Stock", StorageType::Generic, 2 * quantity);
+    simulation.add_market_input_cell(network.factory, "Buy cotton", storage, Product::Cotton, quantity, quantity, 0, 1);
+    simulation.step();
+    const auto reserved = simulation.inventory(storage).reserved_capacity();
+    simulation.step();
+
+    require(simulation.shipments().size() == 1, "unrecorded shipment must remain pending");
+    require(simulation.inventory(storage).reserved_capacity() == reserved, "failed arrival retains its reservation");
+    require(simulation.inventory(storage).stock(Product::Cotton) == 0 && simulation.stats().units_purchased == 0,
+        "failed arrival must not create stock or count as purchased");
+    std::stringstream save;
+    simulation.save(save);
+    auto restored = Simulation::load(save);
+    require(restored.state_hash() == simulation.state_hash(), "an overdue shipment survives save and load");
+    restored.step();
+    simulation.step();
+    require(restored.state_hash() == simulation.state_hash(), "pending shipments retry deterministically");
+}
+
+void test_failed_batch_completion_preserves_all_outputs()
+{
+    constexpr auto quantity = 2 * (std::numeric_limits<Quantity>::max() / 100 + 1);
+    BasicNetwork network;
+    auto& simulation = network.simulation;
+    const auto input = simulation.add_inventory_cell(network.factory, "Inputs", StorageType::Generic, 10);
+    const auto output = simulation.add_inventory_cell(network.factory, "Outputs", StorageType::Generic, 2 * quantity + 2);
+    const auto order = simulation.add_market_input_cell(network.factory, "Buy cotton", input, Product::Cotton, 1, 1, 0, 1);
+    const auto recipe = simulation.create_recipe("Split", {{Product::Cotton, 1}},
+        {{Product::Boards, 1}, {Product::Textile, quantity}}, 1, 1);
+    const auto line = simulation.add_manufacturing_cell(network.factory, "Line", recipe, {input}, {output});
+
+    simulation.step();
+    require(simulation.set_module_enabled(order, false), "stop the input after dispatch");
+    simulation.step();
+    const auto reserved = simulation.inventory(output).reserved_capacity();
+    simulation.step();
+
+    require(simulation.module(line).active_batch.has_value() && simulation.module(line).block_reason == BlockReason::CostOverflow,
+        "failed completion retains the batch and reports the problem");
+    require(simulation.inventory(output).stock(Product::Boards) == 0 &&
+        simulation.inventory(output).stock(Product::Textile) == 0 &&
+        simulation.inventory(output).reserved_capacity() == reserved,
+        "one failed output leaves all stock and reservations untouched");
+    require(simulation.stats().units_produced == 0 &&
+        simulation.company(network.company).operating_expenses == 1 &&
+        simulation.company(network.company).labor_experience_batches == 0,
+        "failure neither counts production and experience nor charges the batch twice");
+    std::stringstream save;
+    simulation.save(save);
+    auto restored = Simulation::load(save);
+    restored.step();
+    simulation.step();
+    require(restored.state_hash() == simulation.state_hash(), "saving mid-retry preserves batch continuation");
+}
+
+void test_offered_price_status_respects_actual_sales()
+{
+    auto simulation = Simulation::make_furniture_scenario();
+    const auto sale = std::find_if(simulation.modules().begin(), simulation.modules().end(),
+        [](const auto& entry) { return entry.second.type == ModuleType::B2CSale; })->first;
+    simulation.run(14);
+    const auto sold = simulation.stats().units_sold_b2c;
+    simulation.step();
+    require(simulation.stats().units_sold_b2c > sold, "the store sells a chair on tick 15");
+    require(simulation.module(sale).block_reason != BlockReason::NoDemand,
+        "an empty demographic segment cannot overwrite a successful sale");
+}
+
+void test_terminal_actions_share_the_core_guard()
+{
+    auto simulation = Simulation::make_furniture_scenario();
+    const auto sale = std::find_if(simulation.modules().begin(), simulation.modules().end(),
+        [](const auto& entry) { return entry.second.type == ModuleType::B2CSale; })->first;
+    const auto production = std::find_if(simulation.modules().begin(), simulation.modules().end(),
+        [](const auto& entry) { return entry.second.type == ModuleType::Manufacturing; })->first;
+    require(!simulation.train_labor(1, 101) && simulation.outcome() == GameOutcome::Lost,
+        "unaffordable training ends the operating session");
+    const auto terminal_hash = simulation.state_hash();
+    require(!simulation.set_sale_price(sale, Product::Chairs, 121) &&
+        !simulation.set_module_enabled(sale, false) &&
+        !simulation.set_manufacturing_recipe(production, simulation.recipes().begin()->first),
+        "direct callers cannot modify prices, modules, or recipes after loss");
+    require(simulation.state_hash() == terminal_hash, "rejected terminal actions do not change state");
+}
+
+
 void test_quality_from_materials_labor_and_training()
 {
     auto produce = [](Product raw_product, Product finished_product, Quality material_quality, Quality trained_points) {
@@ -1197,6 +1288,10 @@ int main()
         {"factory cell budget and sales connections",test_factory_cell_budget_and_connections},
         {"transactional rejection of invalid module configurations",test_rejected_module_configuration_is_transactional},
         {"market delivery timing and purchase accounting",test_market_purchase_delivery_and_cash_accounting},
+        {"failed deliveries preserve stock, reservations, and accounting",test_failed_delivery_keeps_stock_and_counters_consistent},
+        {"failed batches preserve every output and production accounting",test_failed_batch_completion_preserves_all_outputs},
+        {"sales status reflects realized sales",test_offered_price_status_respects_actual_sales},
+        {"core terminal actions preserve state",test_terminal_actions_share_the_core_guard},
         {"material and labor quality with paid training",test_quality_from_materials_labor_and_training},
         {"market target reservations and purchase blockers",test_market_input_targets_pending_orders_and_block_reasons},
         {"production timing, input consumption, output, and costs",test_manufacturing_inputs_outputs_and_block_reasons},

@@ -150,6 +150,8 @@ public:
 private:
     friend class Simulation;
 
+    bool receive_reserved_stock(Product product, Quantity quantity, Money total_value, Quality quality);
+
     StorageType type_ = StorageType::Generic;
     Quantity capacity_handling_units_ = 0;
     Quantity reserved_capacity_handling_units_ = 0;
@@ -416,7 +418,7 @@ private:
     void set_blocked(FactoryModule& module, BlockReason reason, std::string detail);
     void lose(CompanyId company, std::string reason);
     void check_victory(const Company& company);
-    void create_shipment(
+    bool create_shipment(
         std::optional<ModuleId> source_inventory,
         ModuleId destination_inventory,
         Product product,

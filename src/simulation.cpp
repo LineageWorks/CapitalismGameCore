@@ -131,14 +131,14 @@ void Simulation::set_market_demand(MarketDemandRule r){if(r.units_per_tick<0||r.
 bool Simulation::set_manufacturing_recipe(ModuleId id,RecipeId recipe)
 {
     auto module=modules_.find(id);
-    if(module==modules_.end()||module->second.type!=ModuleType::Manufacturing||!recipes_.count(recipe)||module->second.active_batch)return false;
+    if(outcome_!=GameOutcome::InProgress||module==modules_.end()||module->second.type!=ModuleType::Manufacturing||!recipes_.count(recipe)||module->second.active_batch)return false;
     module->second.recipe_id=recipe;
     module->second.block_reason=BlockReason::None;
     module->second.block_detail.clear();
     return true;
 }
-bool Simulation::set_sale_price(ModuleId id,Product p,Money price){auto it=modules_.find(id);if(it==modules_.end()||price<0||price>kMaxMarketPrice||!it->second.sale_offers.count(p))return false;it->second.sale_offers[p].unit_price=price;return true;}
-bool Simulation::set_module_enabled(ModuleId id,bool enabled){auto it=modules_.find(id);if(it==modules_.end())return false;it->second.enabled=enabled;return true;}
+bool Simulation::set_sale_price(ModuleId id,Product p,Money price){auto it=modules_.find(id);if(outcome_!=GameOutcome::InProgress||it==modules_.end()||price<0||price>kMaxMarketPrice||!it->second.sale_offers.count(p))return false;it->second.sale_offers[p].unit_price=price;return true;}
+bool Simulation::set_module_enabled(ModuleId id,bool enabled){auto it=modules_.find(id);if(outcome_!=GameOutcome::InProgress||it==modules_.end())return false;it->second.enabled=enabled;return true;}
 bool Simulation::train_labor(CompanyId id,std::uint64_t points)
 {
     auto found=companies_.find(id);
@@ -239,20 +239,43 @@ void Simulation::check_victory(const Company& company)
     }
 }
 Quantity Simulation::inbound_quantity(ModuleId dest,Product p)const{Quantity q=0;for(const auto& x:shipments_)if(x.second.destination_inventory==dest&&x.second.product==p)q+=x.second.quantity;return q;}
-void Simulation::create_shipment(std::optional<ModuleId> source,ModuleId dest,Product p,Quantity q,Tick delay,bool market,Money total_cost,Quality quality)
+bool Simulation::create_shipment(std::optional<ModuleId> source, ModuleId dest, Product product,
+    Quantity quantity, Tick delay, bool market, Money total_cost, Quality quality)
 {
-    const Quantity units=q*product_definition(p).handling_units;
-    if(!modules_.at(dest).inventory->reserve_capacity(units))return;
-    if(source&&!modules_.at(*source).inventory->remove_stock(p,q)){modules_.at(dest).inventory->release_capacity(units);return;}
-    auto id=next_shipment_id_++;shipments_.emplace(id,Shipment{id,source,dest,p,q,total_cost,quality,tick_,tick_+delay,market});
+    if (delay > std::numeric_limits<Tick>::max() - tick_) return false;
+    const auto units = quantity * product_definition(product).handling_units;
+    auto& destination = *modules_.at(dest).inventory;
+    if (!destination.reserve_capacity(units)) return false;
+    if (source && !modules_.at(*source).inventory->remove_stock(product, quantity)) {
+        destination.release_capacity(units);
+        return false;
+    }
+    const auto id = next_shipment_id_++;
+    shipments_.emplace(id, Shipment{id, source, dest, product, quantity, total_cost, quality,
+        tick_, tick_ + delay, market});
+    return true;
 }
+
 void Simulation::process_arrivals()
 {
-    for(auto it=shipments_.begin();it!=shipments_.end();){if(it->second.arrival_tick>tick_){++it;continue;}
-        // Keep destination capacity reserved during transit, then convert that
-        // reservation into physical stock atomically on arrival.
-        auto s=it->second;auto& inv=*modules_.at(s.destination_inventory).inventory;inv.release_capacity(s.quantity*product_definition(s.product).handling_units);inv.add_stock(s.product,s.quantity,s.total_cost,s.quality);
-        if(s.market_purchase)stats_.units_purchased+=s.quantity;else stats_.units_transferred+=s.quantity;it=shipments_.erase(it);}
+    for (auto it = shipments_.begin(); it != shipments_.end();) {
+        const auto& shipment = it->second;
+        if (shipment.arrival_tick > tick_) {
+            ++it;
+            continue;
+        }
+        auto& received = shipment.market_purchase ? stats_.units_purchased : stats_.units_transferred;
+        auto& destination = *modules_.at(shipment.destination_inventory).inventory;
+        if (shipment.quantity > std::numeric_limits<Quantity>::max() - received ||
+            !destination.receive_reserved_stock(shipment.product, shipment.quantity,
+                shipment.total_cost, shipment.quality)) {
+            // Keep the shipment and its reservation so later ticks can retry.
+            ++it;
+            continue;
+        }
+        received += shipment.quantity;
+        it = shipments_.erase(it);
+    }
 }
 
 Simulation Simulation::make_three_factory_scenario()
