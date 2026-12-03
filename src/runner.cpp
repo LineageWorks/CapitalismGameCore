@@ -436,7 +436,9 @@ CommandResult Runner::process_line(std::string_view line)
         }
         data << "],\"outcome\":{\"status\":" << json_string(game_outcome_name(simulation_.outcome()))
              << ",\"company_id\":" << simulation_.outcome_company()
-             << ",\"reason\":" << json_string(simulation_.outcome_message()) << "},\"produced\":" << stats.units_produced
+             << ",\"reason\":" << json_string(simulation_.outcome_message()) << '}'
+             << ",\"profit_target\":" << simulation_.profit_target()
+             << ",\"produced\":" << stats.units_produced
              << ",\"purchased\":" << stats.units_purchased
              << ",\"transferred\":" << stats.units_transferred
              << ",\"sold_b2b\":" << stats.units_sold_b2b
@@ -648,7 +650,7 @@ CommandResult Runner::process_line(std::string_view line)
             std::filesystem::rename(temporary, destination, error);
             if (error) throw std::runtime_error("could not replace save slot file: " + error.message());
 #endif
-            data << "{\"slot\":" << json_string(command.slot) << ",\"format_version\":5}";
+            data << "{\"slot\":" << json_string(command.slot) << ",\"format_version\":" << Simulation::save_version << '}';
             text << "Saved game to slot '" << command.slot << "'.\n";
         } catch (const std::exception& error) {
             std::error_code ignored;

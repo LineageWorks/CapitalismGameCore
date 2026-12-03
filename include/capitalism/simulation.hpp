@@ -33,6 +33,8 @@ constexpr Money kMaxMarketPrice = 1'000'000'000;
 // Fixed-point precision used to carry fractional market demand across ticks.
 constexpr Quantity kDemandFractionScale = 1'000'000;
 constexpr Money kVictoryNetProfit = 1'000'000;
+constexpr Money kFurnitureStartingCash = 50'000 * kCentsPerDollar;
+constexpr Money kFurnitureProfitTarget = 500'000 * kCentsPerDollar;
 constexpr Quality kMaxProductQuality = 100;
 constexpr Quality kDefaultProductQuality = 100;
 constexpr Quality kMaterialQualityWeightPercent = 80;
@@ -307,6 +309,7 @@ struct SimulationStats {
 class Simulation {
 public:
     Simulation() = default;
+    static constexpr unsigned save_version = 6;
 
     static Simulation make_three_factory_scenario();
     static Simulation make_furniture_scenario() { return make_three_factory_scenario(); }
@@ -372,6 +375,7 @@ public:
 
     Tick tick() const;
     GameOutcome outcome() const;
+    Money profit_target() const;
     CompanyId outcome_company() const;
     const std::string& outcome_reason() const;
     std::string outcome_message() const;
@@ -433,6 +437,7 @@ private:
 
     Tick tick_ = 0;
     GameOutcome outcome_ = GameOutcome::InProgress;
+    Money profit_target_ = kVictoryNetProfit;
     CompanyId outcome_company_ = 0;
     std::string outcome_reason_;
     Id next_company_id_ = 1;

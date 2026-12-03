@@ -188,7 +188,7 @@ std::map<ModuleId, std::map<Product, Quality>> read_nested_qualities(std::istrea
 
 void Simulation::save(std::ostream& out) const
 {
-    out << "CAPITALISM_SIM_SAVE 5\n";
+    out << "CAPITALISM_SIM_SAVE " << save_version << '\n';
     write_value(out, tick_);
     write_value(out, next_company_id_); write_value(out, next_factory_id_);
     write_value(out, next_module_id_); write_value(out, next_recipe_id_); write_value(out, next_shipment_id_);
@@ -301,6 +301,7 @@ void Simulation::save(std::ostream& out) const
     write_value(out, stats_.market_transport_costs); write_value(out, stats_.internal_transport_costs);
     write_value(out, stats_.units_sold_rich); write_value(out, stats_.units_sold_middle_class);
     write_value(out, stats_.units_sold_poor);
+    write_value(out, profit_target_);
     if (!out) throw std::runtime_error("failed to write simulation save");
 }
 
@@ -310,7 +311,7 @@ Simulation Simulation::load(std::istream& in)
     unsigned version = 0;
     if (!(in >> magic >> version) || magic != "CAPITALISM_SIM_SAVE")
         throw std::runtime_error("not a Capitalism simulation save");
-    if (version < 1 || version > 5) throw std::runtime_error("unsupported simulation save version");
+    if (version < 1 || version > save_version) throw std::runtime_error("unsupported simulation save version");
 
     Simulation simulation;
     read_value(in, simulation.tick_);
@@ -510,6 +511,10 @@ Simulation Simulation::load(std::istream& in)
         read_value(in, simulation.stats_.units_sold_poor);
     }
 
+    if (version >= 6) {
+        read_value(in, simulation.profit_target_);
+        if (simulation.profit_target_ <= 0) throw std::runtime_error("invalid profit target in simulation save");
+    }
     in >> std::ws;
     if (in.peek() != std::char_traits<char>::eof()) throw std::runtime_error("trailing data in simulation save");
 

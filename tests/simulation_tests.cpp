@@ -257,7 +257,8 @@ void test_terminal_actions_share_the_core_guard()
         [](const auto& entry) { return entry.second.type == ModuleType::B2CSale; })->first;
     const auto production = std::find_if(simulation.modules().begin(), simulation.modules().end(),
         [](const auto& entry) { return entry.second.type == ModuleType::Manufacturing; })->first;
-    require(!simulation.train_labor(1, 101) && simulation.outcome() == GameOutcome::Lost,
+    const auto unaffordable = static_cast<std::uint64_t>(simulation.company(1).cash / kLaborTrainingCostPerSkillPoint) + 1;
+    require(!simulation.train_labor(1, unaffordable) && simulation.outcome() == GameOutcome::Lost,
         "unaffordable training ends the operating session");
     const auto terminal_hash = simulation.state_hash();
     require(!simulation.set_sale_price(sale, Product::Chairs, 121) &&
@@ -904,6 +905,47 @@ void test_profit_target_wins_and_persists_terminal_state()
     require(restored.state_hash()==n.simulation.state_hash(),"terminal state should round-trip deterministically");
 }
 
+void test_furniture_starts_with_its_cash_and_profit_target()
+{
+    auto simulation = Simulation::make_furniture_scenario();
+    const auto company = simulation.companies().begin()->first;
+    require(simulation.company(company).starting_cash == 50'000 * kCentsPerDollar,
+        "a new furniture run starts with $50,000");
+    require(simulation.profit_target() == 500'000 * kCentsPerDollar,
+        "a new furniture run targets $500,000 net profit");
+    const auto outlet = std::find_if(simulation.modules().begin(), simulation.modules().end(),
+        [](const auto& entry) { return entry.second.type == ModuleType::B2CSale; })->first;
+    simulation.set_market_demand({SaleChannel::B2C, Product::Chairs, 100, simulation.profit_target()});
+    require(simulation.set_sale_price(outlet, Product::Chairs, kVictoryNetProfit + 10'000),
+        "test can sell above the previous one-sale profit target");
+    simulation.run(20);
+    require(simulation.company(company).cash - simulation.company(company).starting_cash >= kVictoryNetProfit &&
+        simulation.outcome() == GameOutcome::InProgress, "the former target does not end a new run");
+    require(simulation.set_sale_price(outlet, Product::Chairs, simulation.profit_target() + 10'000),
+        "test can reach the new goal with a sale");
+    simulation.run(30);
+    require(simulation.outcome() == GameOutcome::Won &&
+        simulation.company(company).cash - simulation.company(company).starting_cash >= simulation.profit_target(),
+        "the new target is enforced as profit above starting cash");
+}
+
+void test_legacy_save_resumes_with_its_original_target()
+{
+    Simulation original;
+    original.create_company("Existing company", 50'000);
+    std::stringstream saved;
+    original.save(saved);
+    auto version_five = saved.str();
+    version_five.at(std::string("CAPITALISM_SIM_SAVE ").size()) = '5';
+    const auto goal = version_five.rfind(" " + std::to_string(kVictoryNetProfit) + " ");
+    require(goal != std::string::npos, "fixture finds the appended target field");
+    version_five.erase(goal);
+    std::stringstream legacy(version_five);
+    const auto restored = Simulation::load(legacy);
+    require(restored.profit_target() == kVictoryNetProfit && restored.state_hash() == original.state_hash(),
+        "older saves retain their initial goal and state fingerprint");
+}
+
 void test_scenario_determinism_and_end_to_end_flow()
 {
     auto first = Simulation::make_three_factory_scenario();
@@ -1109,9 +1151,10 @@ void test_versioned_save_load_preserves_full_state_and_continuation()
 
     std::stringstream saved;
     original.save(saved);
-    require(saved.str().find("CAPITALISM_SIM_SAVE 5") == 0,"save should declare its format and version");
+    require(saved.str().find("CAPITALISM_SIM_SAVE 6") == 0,"save should declare its format and version");
     auto restored=Simulation::load(saved);
     require(restored.state_hash()==original.state_hash(),"loading should restore every hashed field exactly");
+    require(restored.profit_target() == kFurnitureProfitTarget, "saving preserves the furniture scenario's target");
     original.run(253);
     restored.run(253);
     require(restored.state_hash()==original.state_hash(),
@@ -1166,7 +1209,7 @@ void test_ten_thousand_tick_pricing_scenarios_are_deterministic_and_valid()
     const PriceCase cases[]={
         {60,GameOutcome::InProgress,"discount pricing"},
         {120,GameOutcome::InProgress,"reference pricing"},
-        {1080,GameOutcome::Won,"premium pricing"},
+        {1080,GameOutcome::InProgress,"premium pricing"},
     };
 
     for(const auto& price_case:cases){
@@ -1203,7 +1246,7 @@ void test_ten_thousand_tick_pricing_scenarios_are_deterministic_and_valid()
         for(const auto& company:first.companies()){
             require(company.second.cash>=0,
                 std::string(price_case.label)+" must never leave a company with negative cash");
-            if(company.second.cash-company.second.starting_cash>=kVictoryNetProfit)
+            if(company.second.cash-company.second.starting_cash>=first.profit_target())
                 require(first.outcome()==GameOutcome::Won,
                     "reaching the net-profit target must set the victory outcome");
         }
@@ -1312,6 +1355,8 @@ int main()
         {"price-response curve and range validation",test_price_response_uses_reference_price_and_demand_cap},
         {"fractional demand accumulates smoothly across ticks",test_fractional_demand_accumulates_smoothly_across_ticks},
         {"profit target wins and terminal state persists",test_profit_target_wins_and_persists_terminal_state},
+        {"furniture starting cash and victory target",test_furniture_starts_with_its_cash_and_profit_target},
+        {"legacy save keeps the original profit target",test_legacy_save_resumes_with_its_original_target},
         {"three-factory deterministic end-to-end scenario",test_scenario_determinism_and_end_to_end_flow},
         {"board and chair recipe cost/throughput tradeoffs",test_board_and_chair_recipe_variants_offer_cost_throughput_tradeoffs},
         {"long-run scenario buffers leave finished-goods capacity",test_scenario_input_targets_leave_room_for_finished_goods},

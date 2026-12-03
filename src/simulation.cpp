@@ -209,11 +209,12 @@ Tick Simulation::tick()const{return tick_;}
 GameOutcome Simulation::outcome()const{return outcome_;}
 CompanyId Simulation::outcome_company()const{return outcome_company_;}
 const std::string& Simulation::outcome_reason()const{return outcome_reason_;}
+Money Simulation::profit_target() const { return profit_target_; }
 
 std::string Simulation::outcome_message() const
 {
     if (outcome_ == GameOutcome::Won)
-        return "earned at least " + format_dollars(kVictoryNetProfit) + " net profit";
+        return "earned at least " + format_dollars(profit_target_) + " net profit";
     if (outcome_ == GameOutcome::Lost)
         return outcome_reason_ + " (amounts in cents)";
     return outcome_reason_;
@@ -251,11 +252,12 @@ void Simulation::lose(CompanyId company,std::string reason)
 void Simulation::check_victory(const Company& company)
 {
     if(outcome_==GameOutcome::InProgress&&company.cash>=company.starting_cash&&
-       company.cash-company.starting_cash>=kVictoryNetProfit){
+       company.cash-company.starting_cash>=profit_target_){
         outcome_=GameOutcome::Won;
         outcome_company_=company.id;
-        // This legacy saved field is included in existing replay hashes.
-        outcome_reason_="earned at least $1,000,000 net profit";
+        // Match the persisted reason in old runs so their replay hashes stay stable.
+        outcome_reason_ = profit_target_ == kVictoryNetProfit ?
+            "earned at least $1,000,000 net profit" : outcome_message();
     }
 }
 Quantity Simulation::inbound_quantity(ModuleId dest,Product p)const{Quantity q=0;for(const auto& x:shipments_)if(x.second.destination_inventory==dest&&x.second.product==p)q+=x.second.quantity;return q;}
@@ -300,7 +302,9 @@ void Simulation::process_arrivals()
 
 Simulation Simulation::make_three_factory_scenario()
 {
-    Simulation s;auto company=s.create_company("Player Company",50000);
+    Simulation s;
+    s.profit_target_ = kFurnitureProfitTarget;
+    const auto company = s.create_company("Player Company", kFurnitureStartingCash);
     auto beams=s.create_recipe("Saw beams",{{Product::Logs,2}},{{Product::Beams,1}},3,8);
     auto textiles=s.create_recipe("Weave textile",{{Product::Cotton,3}},{{Product::Textile,2}},4,10);
     auto chairs=s.create_recipe("Assemble chair",{{Product::Beams,1},{Product::Textile,2}},{{Product::Chairs,1}},5,15);
@@ -369,6 +373,7 @@ Simulation Simulation::make_recipe_competition_scenario()
 std::string Simulation::summary()const
 {
     std::ostringstream o;o<<"Tick "<<tick_<<" | produced="<<stats_.units_produced<<" purchased="<<stats_.units_purchased<<" transferred="<<stats_.units_transferred<<" sold(B2B/B2C)="<<stats_.units_sold_b2b<<"/"<<stats_.units_sold_b2c<<" [rich/middle/poor="<<stats_.units_sold_rich<<"/"<<stats_.units_sold_middle_class<<"/"<<stats_.units_sold_poor<<"] unmet="<<stats_.unfilled_market_demand<<" transport(market/internal)="<<format_dollars(stats_.market_transport_costs)<<"/"<<format_dollars(stats_.internal_transport_costs)<<"\n";
+    o << "Net profit target: " << format_dollars(profit_target_) << '\n';
     if(outcome_!=GameOutcome::InProgress)o<<"Outcome: "<<game_outcome_name(outcome_)<<" (Company "<<outcome_company_<<") — "<<outcome_message()<<"\n";
     for(const auto& f:factories_){o<<"Factory "<<f.first<<" ("<<f.second.name<<") cells="<<unsigned(f.second.used_cells)<<"/"<<unsigned(f.second.cell_capacity)<<"\n";
         for(auto mid:f.second.modules){const auto&m=modules_.at(mid);o<<"  "<<m.name<<" ["<<module_type_name(m.type)<<"]";
@@ -414,6 +419,8 @@ std::string Simulation::state_hash()const
     o<<static_cast<unsigned>(outcome_)<<';'<<outcome_company_<<';';append_string(o,outcome_reason_);
     o<<stats_.units_produced<<';'<<stats_.units_purchased<<';'<<stats_.units_transferred<<';'<<stats_.units_sold_b2b<<';'<<stats_.units_sold_b2c<<';'<<stats_.unfilled_market_demand<<';'<<stats_.market_transport_costs<<';'<<stats_.internal_transport_costs<<';';
     o<<stats_.units_sold_rich<<';'<<stats_.units_sold_middle_class<<';'<<stats_.units_sold_poor<<';';
+    // Omitting the original default preserves existing save and replay hashes.
+    if (profit_target_ != kVictoryNetProfit) o << "profit_target=" << profit_target_ << ';';
     return hash_text(o.str());
 }
 } // namespace capitalism::sim
