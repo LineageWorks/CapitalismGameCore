@@ -2,10 +2,11 @@
 
 **Status:** Implemented in the current Linux prototype. The runner, human and
 JSONL interfaces, operational actions, named saves, three-firm competition
-scenario, and deterministic scripted-agent replay are present. Windows build
-and Proton verification remain outstanding. The original plan below is
-retained as a record of the scope and acceptance criteria; its implementation
-steps are no longer the active roadmap.
+scenario, and deterministic scripted-agent replay are present. Godot is the
+selected future presentation engine, while current work remains focused on the
+headless simulation. Linux native is the first platform target for this solo
+project. The original plan below is retained as a record of the scope and
+acceptance criteria; its implementation steps are no longer the active roadmap.
 
 The next simulation milestone is [Demand Calibration and Bottleneck Reporting](NEXT_SIMULATION_MILESTONE.md).
 
@@ -18,7 +19,7 @@ bottlenecks, and make meaningful operating decisions without graphics or
 manual C++ edits.
 
 This milestone grows the simulation through play and testing. It does not add a
-GUI, Unreal integration, land ownership, extraction industries, consumer
+GUI, Godot integration, land ownership, extraction industries, consumer
 simulation, or multiplayer. If a later test genuinely needs interactive GUI
 input, inspect the UI and application toolkit in `~/projects/LatticeDesktop/`
 before choosing or building one.
@@ -69,7 +70,9 @@ train 1 5
 `recipes` exposes recipe inputs, outputs, cycle duration, and processing cost.
 `build <company-id> <chair-recipe-id>` is the current constrained expansion
 action: it costs $25,000, requires a $10,000 remaining-cash reserve, and creates
-a two-line chair factory using beams/textiles from the input market. General
+a two-line chair factory using beams/textiles from the input market plus a
+separate furniture store. A company transfer supplies chairs to that store,
+which serves B2C demand; the build response returns both facility IDs. General
 factory layouts, arbitrary supply-chain wiring, and land/building purchase
 economics remain future work.
 

@@ -228,11 +228,11 @@ AgentPlayRecord run_scripted_policy()
     // read Simulation state directly while deciding what to do.
     const auto factories=runner.process_line("factories");
     require(factories.ok,"agent should be able to observe available factories");
-    const auto furniture_factory=json_named_object_id(factories.data_json,"Factory C - Furniture");
-    const auto factory=runner.process_line("factory "+std::to_string(furniture_factory));
-    require(factory.ok,"agent should be able to inspect the furniture factory");
-    const auto inventory=json_named_object_id(factory.data_json,"Factory C inventory");
-    const auto sale=json_named_object_id(factory.data_json,"Local chair sales");
+    const auto store_id=json_named_object_id(factories.data_json,"Downtown Furniture Store");
+    const auto store=runner.process_line("factory "+std::to_string(store_id));
+    require(store.ok,"agent should be able to inspect the furniture store");
+    const auto inventory=json_named_object_id(store.data_json,"Retail chair inventory");
+    const auto sale=json_named_object_id(store.data_json,"Local chair sales");
 
     Money current_price=120;
     Quantity previous_sales=0;
@@ -314,31 +314,36 @@ void test_agents_can_inspect_recipes_and_build_recipe_selected_chair_factories()
 
     const auto before=runner.simulation().company(1).cash;
     const auto built=runner.process_line("build 1 3");
-    require(built.ok&&built.data_json.find("\"factory_id\":4")!=std::string::npos&&
+    require(built.ok&&built.data_json.find("\"factory_id\":7")!=std::string::npos&&
+        built.data_json.find("\"store_id\":8")!=std::string::npos&&
         built.data_json.find("\"construction_cost\":25000")!=std::string::npos,
-        "agent should be able to build an expansion factory with a selected chair recipe");
+        "agent should be able to build a recipe-selected chair factory and receive its store ID");
     require(runner.simulation().company(1).cash==before-kFactoryConstructionCost&&
         runner.simulation().company(1).operating_expenses==kFactoryConstructionCost,
         "factory construction should be charged and included in company expenses");
-    require(runner.simulation().factories().size()==4&&runner.simulation().factory(4).owner==1,
-        "new factory should belong to the requesting company");
-    const auto& factory=runner.simulation().factory(4);
+    require(runner.simulation().factories().size()==8&&runner.simulation().factory(7).owner==1&&runner.simulation().factory(8).owner==1,
+        "new production facility and retail store should belong to the requesting company");
+    const auto& factory=runner.simulation().factory(7);
     unsigned lines=0,market_inputs=0;
-    bool express_selected=false,sales_outlet=false;
+    bool express_selected=false,consumer_outlet=false,store_transfer=false;
     for(const auto module_id:factory.modules){
         const auto& module=runner.simulation().module(module_id);
         if(module.type==ModuleType::Manufacturing){++lines;express_selected=express_selected||module.recipe_id==3;}
         if(module.type==ModuleType::MarketInput)++market_inputs;
-        if(module.type==ModuleType::B2CSale)sales_outlet=module.sale_offers.count(Product::Chairs)!=0;
+        if(module.type==ModuleType::B2CSale)consumer_outlet=true;
+        if(module.type==ModuleType::InternalSale)store_transfer=module.internal_transfer->target_stock.count(Product::Chairs)!=0;
     }
-    require(lines==2&&market_inputs==2&&express_selected&&sales_outlet,
-        "built factory should have two lines using the chosen recipe, market inputs and a chair outlet");
+    bool store_has_consumer_outlet=false;
+    for(const auto module_id:runner.simulation().factory(8).modules)
+        store_has_consumer_outlet=store_has_consumer_outlet||runner.simulation().module(module_id).type==ModuleType::B2CSale;
+    require(lines==2&&market_inputs==2&&express_selected&&!consumer_outlet&&store_transfer&&store_has_consumer_outlet,
+        "expansion should put production in the factory and consumer sales in a separately supplied store");
 
     const auto denied=runner.process_line("build 1 3");
-    require(!denied.ok&&runner.simulation().factories().size()==4,
+    require(!denied.ok&&runner.simulation().factories().size()==8,
         "agent should not be able to build if construction would violate its minimum cash reserve");
     const auto wrong_recipe=runner.process_line("build 1 999");
-    require(!wrong_recipe.ok&&runner.simulation().factories().size()==4,
+    require(!wrong_recipe.ok&&runner.simulation().factories().size()==8,
         "non-chair recipe should be rejected without partial factory creation");
 }
 

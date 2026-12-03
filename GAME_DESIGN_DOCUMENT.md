@@ -1,5 +1,11 @@
 # Game Design Document
 
+> **Current technical decision (December 2026):** Develop with Godot and ship
+> Linux native first as a solo Linux project. This supersedes the Windows-first,
+> Proton, Unreal, and two-developer assumptions retained in portions of the
+> original roadmap below. The gameplay and simulation design remains useful;
+> use [GAME_SUMMARY.md](GAME_SUMMARY.md) for current project scope.
+
 ## Working Title
 
 **Capitalism 3D**
@@ -178,31 +184,26 @@ The initial release is single-player. A post-launch Consumer Market expansion is
 
 ## Technical Roadmap
 
-**Prototype status:** The headless simulation and CLI are implemented and are
-being extended through [demand calibration and bottleneck reporting](NEXT_SIMULATION_MILESTONE.md).
-Phase 0 is partial: the engine remains unselected (Unreal Engine 5 is the
-leading candidate), and Windows/Proton validation is outstanding. Phase 1 is
-implemented for the current prototype scope; the 3D vertical slice in Phase 2
-has not started. The phases below describe intended production work, not a
-claim that each phase is still untouched.
+**Prototype status.** The headless simulation and CLI are playable. The current
+project milestone is the [Godot migration](#phase-2--godot-migration-for-the-existing-game).
+The furniture scene has a Blender blockout and a timber factory model ready to
+import. [Demand calibration and bottleneck reporting](NEXT_SIMULATION_MILESTONE.md)
+tracks further simulation work. The Windows and Proton sections preserve the
+earlier platform proposal.
 
-### Platform Strategy
+### Current Platform and Engine Direction
 
-The primary target is a native Windows build. Linux support will be provided through Proton, so the game should be designed as a Windows application that avoids unnecessary Windows-only dependencies.
+The first development and release target is native Linux. The project is
+currently a solo effort on Linux, so keep the build, test, packaging, and
+content workflows usable from that environment. Windows builds and Proton
+validation are deferred until they become a practical project requirement.
 
-The project should continuously test Proton compatibility during development rather than treating Linux support as a final porting task.
-
-### Recommended Technical Direction
-
-Use a modern 3D engine with:
-
-- Native Windows shipping support
-- DirectX and/or Vulkan rendering
-- C++ or an equivalent language for the simulation core
-- A mature UI, asset, animation, audio, input, and packaging workflow
-- Access to multithreading and profiling tools
-
-The engine choice should be finalized during the first technical phase. A practical baseline is a high-end 3D engine with a native C++ simulation module and engine-level tools used primarily for rendering, presentation, UI, and content authoring.
+Use Godot for the 3D world, presentation, UI, and content workflows. Keep the
+existing C++ simulation core separate from Godot scene state and connect it
+through a narrow adapter when GUI integration begins. Prefer the smallest
+integration that supports Linux builds and preserves deterministic headless
+simulation testing. Profile before adding concurrency or complex engine
+bindings.
 
 The economy and supply-chain simulation must not depend directly on rendered scene objects. A factory should continue to exist in the simulation even when its 3D representation is unloaded or shown at a lower level of detail.
 
@@ -216,6 +217,37 @@ The game should be divided into separate layers:
 4. **Platform Layer** — files, input, graphics settings, achievements, cloud saves, and storefront integration.
 
 The simulation core should communicate through stable data structures and events rather than direct references to visual actors. This makes testing easier and reduces the risk that world rendering becomes a performance bottleneck.
+
+### Asset Creation Plan for the Furniture Scenario
+
+The first asset milestone is one industrial block with a timber factory,
+a textile factory, a chair factory, and a furniture store. Try a fixed
+orthographic camera at an angle. Use simple geometry, shared materials, and
+distinct silhouettes that read at the normal play zoom.
+
+| Step | Work | Deliverable and review |
+| --- | --- | --- |
+| 1. Block out the scene | In Blender, place four building volumes, a ground plane, a road, and a loading yard. Add a simple chair and truck shape as scale references. | One editable scene and a camera preview. All four entrances are visible and each site is recognizable by its shape, sign, or yard props. This can start while Godot builds. |
+| 2. Build one pilot model | Make the timber factory from a reusable shell, a loading door, and a log stack. Give the shell a ground-level origin and use a few solid-color materials. | A `.blend` source and a `.glb` export. Once Godot is ready, check scale, orientation, materials, placement, and selection with a simple collision shape. Use this model to settle the export conventions. |
+| 3. Finish the building set | Reuse the shell, doors, and loading bays for the textile and chair factories. Add cotton bales or textile rolls for the textile factory and palletized chairs for the chair factory. Give the furniture store a separate storefront with large windows and a clear entrance. | Three factory variants, one storefront, and a small set of reusable yard props. The store and the factories are easy to tell apart from the play camera. |
+| 4. Add signs and icons | Make signs and a matching icon set in Inkscape for logs, beams, cotton, textile, and chairs. Use GIMP for decals or texture edits that need raster work. | Editable sources plus simple SVG or PNG exports. Check icon recognition at the actual size used in inventory and shipment views. |
+| 5. Assemble the Godot scene | Place the exported assets in one scene with a camera and simple lighting. Add selectable areas and a route overlay with distinct origins and destinations. | A Linux scene where each facility can be selected and the timber and textile routes can be traced to the chair factory, then on to the furniture store. Use a route highlight for the first pass. Add a moving truck if it makes shipment status clearer. |
+
+#### Asset handoff
+
+- Keep editable `.blend`, `.svg`, and layered `.xcf` sources alongside the
+  Godot project. Put the `.glb`, `.svg`, and `.png` files used by the game
+  inside the Godot project. Use matching names such as
+  `timber_factory.blend` and `timber_factory.glb`.
+- Use meters for model dimensions. Agree on the building footprint, forward
+  direction, and origin with the pilot model. Keep selection shapes and
+  facility bindings in Godot so a re-export can replace the visible mesh.
+- Build the pilot from ordinary Blender objects or a small Blender Python
+  script that lays out editable geometry. Keep the doors, roof, and loading
+  bay as named parts so they can be adjusted and reused.
+- Review all four facilities together before refining individual models.
+  Put factory interiors, machines, workers, and vehicle animation into a
+  later pass once they have a role in play.
 
 ### Simulation Foundation
 
@@ -330,15 +362,28 @@ Testing should begin with the simulation core rather than waiting for the 3D wor
 
 **Exit criteria:** a small economy can run for an extended period and produce explainable, repeatable results.
 
-#### Phase 2 — One-Region Production and Wholesale Vertical Slice (not started)
+#### Phase 2 — Godot Migration for the Existing Game
 
-- Add regional material purchasing, warehouses, shipments, transport capacity, and delivery times.
-- Add one region, one player company, the furniture production chain, and abstract wholesale sales.
-- Use fixed regional market prices and abstract outside supply.
-- Build a simple 3D representation of factories, roads, vehicles, and storage.
-- Add UI for bottleneck diagnosis and financial results.
+Bring the furniture production and recipe competition scenarios to a native
+Linux Godot build. The C++ simulation owns game state and rules. A game-owned
+GDExtension exposes commands and snapshots to GDScript. Godot Controls and
+scenes handle player input and presentation. The CLI and JSONL runner continue
+to use the same C++ core for play, automation, and comparison with Godot runs.
 
-**Exit criteria:** a single player can buy materials, operate the furniture production chain, sell output to the wholesale market, experience bottlenecks, understand their causes, and recover from them. Player-operated retail and individual consumer simulation are not required.
+| Step | Work | Done when |
+| --- | --- | --- |
+| 1. Start the Godot project | Create `godot/project.godot` and a small scene with a fixed angled camera. Import `godot/assets/models/timber_factory.glb` to check orientation, scale, and selection. Start with the local Linux editor reported as `4.8.rc.custom_build.40be60ed7`. Record the tested version and accept an external `GODOT_BIN` path in tooling. | The project opens on Linux and the timber factory can be selected. |
+| 2. Connect the C++ core | Pin compatible `godot-cpp` bindings and add an optional CMake extension target that links `simulation_core` with position-independent code. Expose scenario start, advancing a bounded number of ticks, and reading a snapshot and state hash. | The Godot scene can start the furniture scenario, advance 100 ticks, and match the CLI's state hash. The headless CMake build works on its own. |
+| 3. Play the furniture scenario | Add three factories and a separate furniture store to the scene. Bind selection to simulation IDs and use simple models for the other buildings. Show cash, stocks, production status, shipment routes, and sales. Add pause, step, and speed controls, then wire pricing, recipe changes, module toggles, training, and the existing preset expansion action. | A player can follow timber and textiles into chairs, see the store make consumer sales, and change the operation from the UI. Rejected actions and terminal outcomes explain what happened. |
+| 4. Add scenario selection and saves | Add the recipe competition scenario using the same simulation adapter and panels. Use a simple facility list or repeated models for the three firms. Use Godot's user data directory for named save slots and the core's existing serializer. Write saves through a temporary file and replace the live state only after a successful load. | Both built-in scenarios are selectable. A save made during production or shipment restores the same state hash, and a CLI save can be loaded in Godot. |
+| 5. Export and verify Linux | Build the extension for the Linux export and use export templates compatible with the pinned editor. For the source-built editor, build templates from the same engine revision if needed. Verify launch, scenario selection, ticking, and save/load from the exported build. | The exported game completes the furniture loop using the packaged runtime and extension. It runs independently of local editor and build paths. |
+
+Keep the first bridge small. Send player actions through the existing core
+methods and return the data needed by the visible panels. Advance the
+simulation in whole ticks in bounded batches. The camera and animations can
+update between ticks. Compare hashes after a short sequence of identical
+actions and after save/load in both front ends. Finish the migration with Godot
+Controls. A future reusable Plainroot bridge belongs in `plainroot-game`.
 
 #### Phase 3 — Core Game Framework
 

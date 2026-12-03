@@ -3,6 +3,11 @@
 **Status:** Proposed next milestone; no balance changes are authorized by this
 plan alone.
 
+**Project context:** Continue this milestone in the existing headless Linux
+build. Godot is selected for later presentation work, but this milestone does
+not require engine integration. Keep implementation and review scope workable
+for one Linux developer.
+
 ## Purpose
 
 Make ordinary prices, production capacity, and market demand produce

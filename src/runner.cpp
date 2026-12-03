@@ -518,9 +518,11 @@ CommandResult Runner::process_line(std::string_view line)
         const auto factory_id=simulation_.build_chair_factory(command.id,command.secondary_id);
         if(!factory_id)invalid("factory build rejected: requires $35,000 cash, a chair recipe using beams and textiles, and an active chair market");
         else{
-            data << "{\"factory_id\":" << *factory_id << ",\"company_id\":" << command.id
+            data << "{\"factory_id\":" << factory_id->first << ",\"store_id\":" << factory_id->second
+                 << ",\"company_id\":" << command.id
                  << ",\"recipe_id\":" << command.secondary_id << ",\"construction_cost\":" << kFactoryConstructionCost << '}';
-            text << "Built factory " << *factory_id << " for company " << command.id
+            text << "Built factory " << factory_id->first << " and store " << factory_id->second
+                 << " for company " << command.id
                  << " using recipe " << command.secondary_id << " (construction cost $"
                  << kFactoryConstructionCost << ").\n";
         }

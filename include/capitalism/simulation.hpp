@@ -359,7 +359,7 @@ public:
     // Builds the current prototype's standardized chair factory, sourcing beams
     // and textiles from the open market and selling chairs to regional demand.
     // Construction is charged as an expense and preserves a minimum cash reserve.
-    std::optional<FactoryId> build_chair_factory(CompanyId company, RecipeId recipe);
+    std::optional<std::pair<FactoryId, FactoryId>> build_chair_factory(CompanyId company, RecipeId recipe);
 
     // Tick phases: arrivals, batch completion, market purchases, internal
     // deliveries, B2B sales, B2C sales, then start eligible production batches.

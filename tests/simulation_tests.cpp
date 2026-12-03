@@ -674,8 +674,18 @@ void test_three_firm_recipe_competition_scenario_is_deterministic()
     replay.run(10000);
     require(first.tick()==10000&&first.outcome()==GameOutcome::InProgress,
         "three-firm recipe competition should run for all 10,000 ticks");
-    require(first.companies().size()==3&&first.factories().size()==3,
-        "competition scenario should contain three separately owned firms and factories");
+    require(first.companies().size()==3&&first.factories().size()==6,
+        "competition scenario should contain three firms, each with a production factory and retail store");
+    for(const auto& factory:first.factories()){
+        bool manufactures=false,serves_consumers=false;
+        for(const auto module_id:factory.second.modules){
+            const auto& module=first.module(module_id);
+            manufactures=manufactures||module.type==ModuleType::Manufacturing;
+            serves_consumers=serves_consumers||module.type==ModuleType::B2CSale;
+        }
+        require(!(manufactures&&serves_consumers),
+            "a production facility must supply a separate retail facility instead of selling directly to consumers");
+    }
     require(first.state_hash()==replay.state_hash(),
         "three-firm competition should reproduce an identical 10,000-tick state hash");
     for(const auto& company:first.companies()){
@@ -814,7 +824,7 @@ void test_scenario_determinism_and_end_to_end_flow()
     require(first.stats().units_transferred > 0, "scenario should use internal factory transfers");
     require(first.stats().units_sold_b2b > 0 && first.stats().units_sold_b2c > 0,
         "scenario should use both wholesale and local consumer sales");
-    require(first.factories().size() == 3, "scenario should contain three factories");
+    require(first.factories().size() == 4, "scenario should contain three production factories and a furniture store");
     for (const auto& item : first.factories())
         require(item.second.used_cells <= item.second.cell_capacity && item.second.cell_capacity <= kMaxFactoryCells,
             "scenario factories must obey their cell budgets");

@@ -6,7 +6,7 @@ request workflow.
 This repository contains the game's headless C++ simulation prototype and its
 design and experiment documents.
 
-The current executable is a headless C++17 prototype of the revised factory-module simulation. Factories have a cell budget (up to 20 cells) and can contain inventory, market-input, manufacturing, internal-transfer, and B2B/B2C sale modules.
+The current executable is a headless C++17 prototype of the revised factory-module simulation. Production facilities have a cell budget (up to 20 cells) and can contain inventory, market-input, manufacturing, internal-transfer, and B2B sale modules. Retail facilities hold inventory, receive goods from company production through internal transfers, and use B2C sales modules to serve consumers.
 
 The current prototype models:
 
@@ -16,7 +16,7 @@ The current prototype models:
 - Generic, liquid, and freezer storage compatibility with handling-unit capacity
 - Delayed market purchases and internal transfers with destination-capacity reservations
 - Optional per-handling-unit delivery costs, charged at dispatch and reported separately for market and internal shipments
-- B2B and B2C sales points, each connected to one or two inventories and limited by per-tick throughput
+- B2B wholesale sales points for business buyers and B2C retail sales points for consumers, each connected to one or two inventories and limited by per-tick throughput
 - Aggregate per-product demand, continuous inverse-price response, sales, and unfilled market demand
 - B2C demand split across rich/middle-class/poor demographic segments (default 20/50/30); rich buyers value quality most, middle-class buyers favor price with some quality sensitivity, and poor buyers are strongly price-focused
 - Demographic quality premiums influence each segment's effective offer price; B2B demand remains price-only, and CLI status reports sales by demographic
@@ -52,9 +52,10 @@ Runner-control commands use `/`: `/help` and `/quit`.
 Agents can inspect the recipe catalog with `recipes` and change a manufacturing
 module's recipe with `recipe <module-id> <recipe-id>`. In the chair-market
 prototype, `build <company-id> <chair-recipe-id>` constructs a standard
-two-line chair factory supplied by the input market and connected to regional
-chair sales. Construction costs $25,000 and requires the company to retain at
-least $10,000 afterward. This builder intentionally supports chair recipes
+two-line chair factory supplied by the input market and a separate furniture
+store supplied by the factory. The store sells chairs to regional consumers.
+Construction costs $25,000 and requires the company to retain at least $10,000
+afterward. This builder intentionally supports chair recipes
 using beams and textiles; it is not yet a general-purpose factory designer.
 
 Named save slots use `/save <slot>` and `/load <slot>` (for example,
@@ -98,14 +99,17 @@ outcome, accounting totals, and deterministic ID counters.
 Unknown future versions and malformed/truncated saves are rejected.
 
 The current scenario represents one single-player region. Its goods market
-abstracts outside suppliers, and B2B/B2C demand follows a simple inverse-price
+abstracts outside suppliers and business buyers. B2B demand is for wholesale
+sales to businesses; B2C demand is served by retail facilities. Production
+facilities can supply their own stores through internal transfers, and external
+wholesale sales go through the B2B channel. Both demand curves follow a simple inverse-price
 curve: `base demand × (2 × reference price) / (reference price + offer price)`.
 This responds continuously to discounts and premiums, approaches twice the base
 demand for free goods, and never collapses to zero just because a per-tick
 fraction was rounded down. Fractional demand accumulates across ticks at
 fixed-point precision.
 The prototype does not simulate logging, mining, extraction, player-operated
-retail, or individual consumers. Regional price/quality differences,
+retail management beyond inventory and pricing, or individual consumers. Regional price/quality differences,
 resource-industry expansions, a Consumer Market expansion, multiplayer trade,
 and a stock market are future design directions, not implemented systems.
 
@@ -123,9 +127,10 @@ final allocated module/product in stable order. COGS is reported for sold goods 
 expenses already occur at purchase, delivery, and production dispatch, so COGS
 is not charged a second time.
 
-This is intentionally independent of Unreal Engine for now. The headless
-playable operations loop is implemented in the current Linux prototype;
-Windows and Proton verification remain outstanding. The next simulation work
-is [demand calibration and bottleneck reporting](NEXT_SIMULATION_MILESTONE.md).
-The CLI remains available for human play and deterministic agent testing.
-Engine/UI integration is deferred until the simulation is clearer through play.
+The simulation is independent of the presentation engine and the CLI runs
+natively on Linux. The current project milestone is the
+[Godot migration](GAME_DESIGN_DOCUMENT.md#phase-2--godot-migration-for-the-existing-game)
+for both existing scenarios. The CLI remains available for play and
+deterministic agent testing. Follow
+[demand calibration and bottleneck reporting](NEXT_SIMULATION_MILESTONE.md)
+for the simulation roadmap.

@@ -157,7 +157,7 @@ bool Simulation::train_labor(CompanyId id,std::uint64_t points)
     found->second.labor_skill+=points;
     return true;
 }
-std::optional<FactoryId> Simulation::build_chair_factory(CompanyId company_id,RecipeId recipe_id)
+std::optional<std::pair<FactoryId,FactoryId>> Simulation::build_chair_factory(CompanyId company_id,RecipeId recipe_id)
 {
     const auto company=companies_.find(company_id);
     const auto recipe=recipes_.find(recipe_id);
@@ -185,12 +185,15 @@ std::optional<FactoryId> Simulation::build_chair_factory(CompanyId company_id,Re
     }
     add_manufacturing_cell(factory_id,"Chair line 1",recipe_id,{inventory_id},{inventory_id});
     add_manufacturing_cell(factory_id,"Chair line 2",recipe_id,{inventory_id},{inventory_id});
-    add_sales_cell(factory_id,"Chair outlet",SaleChannel::B2C,{inventory_id},
+    const auto store_id=create_factory(company->second.name+" Furniture Store "+std::to_string(owned_factories+1),company_id,3);
+    const auto store_inventory=add_inventory_cell(store_id,"Retail chair stock",StorageType::Generic,50);
+    add_internal_transfer_cell(factory_id,"Supply company store",{{inventory_id},store_inventory,{{Product::Chairs,10}},5,1,0});
+    add_sales_cell(store_id,"Chair retail sales",SaleChannel::B2C,{store_inventory},
         {{Product::Chairs,{demand->second.reference_price}}},5);
     auto& owner=companies_.at(company_id);
     owner.cash-=kFactoryConstructionCost;
     owner.operating_expenses+=kFactoryConstructionCost;
-    return factory_id;
+    return std::make_pair(factory_id,store_id);
 }
 Tick Simulation::tick()const{return tick_;}
 GameOutcome Simulation::outcome()const{return outcome_;}
@@ -279,7 +282,10 @@ Simulation Simulation::make_three_factory_scenario()
     s.add_manufacturing_cell(b,"Textile production",textiles,{cotton},{bi});
     s.add_internal_transfer_cell(b,"Send textile to Factory C",{{bi},ci,{{Product::Textile,15}},10,2});
     s.add_manufacturing_cell(c,"Chair production",chairs,{ci},{ci});
-    s.add_sales_cell(c,"Local chair sales",SaleChannel::B2C,{ci},{{Product::Chairs,{120}}},5);
+    const auto store=s.create_factory("Downtown Furniture Store",company,4);
+    const auto store_inventory=s.add_inventory_cell(store,"Retail chair inventory",StorageType::Generic,50);
+    s.add_internal_transfer_cell(c,"Supply Downtown Furniture Store",{{ci},store_inventory,{{Product::Chairs,10}},5,1,0});
+    s.add_sales_cell(store,"Local chair sales",SaleChannel::B2C,{store_inventory},{{Product::Chairs,{120}}},5);
     s.set_market_demand({SaleChannel::B2B,Product::Beams,2,30});s.set_market_demand({SaleChannel::B2C,Product::Chairs,1,120});return s;
 }
 
@@ -300,7 +306,10 @@ Simulation Simulation::make_recipe_competition_scenario()
         // regional demand, so the firms genuinely compete for consumer sales.
         s.add_manufacturing_cell(factory,"Chair line 1",recipe,{inventory},{inventory});
         s.add_manufacturing_cell(factory,"Chair line 2",recipe,{inventory},{inventory});
-        s.add_sales_cell(factory,"Chair outlet",SaleChannel::B2C,{inventory},{{Product::Chairs,{120}}},5);
+        const auto store=s.create_factory(s.company(company).name+" Furniture Store",company,3);
+        const auto store_inventory=s.add_inventory_cell(store,"Retail chair stock",StorageType::Generic,50);
+        s.add_internal_transfer_cell(factory,"Supply furniture store",{{inventory},store_inventory,{{Product::Chairs,10}},5,1,0});
+        s.add_sales_cell(store,"Chair retail sales",SaleChannel::B2C,{store_inventory},{{Product::Chairs,{120}}},5);
         return company;
     };
 

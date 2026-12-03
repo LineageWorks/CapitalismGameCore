@@ -9,12 +9,11 @@ The central design goal is to make supply chains visible and understandable: pla
 ## Current Scope Direction
 
 - Initial game: single-player, one region.
-- Target platform: native Windows, with Linux play supported through Proton.
-- Unreal Engine 5 is the leading 3D engine candidate; it has not yet been formally locked.
-- Build a headless simulation core separately from Unreal presentation code.
+- Initial platform: native Linux.
+- Engine: Godot.
+- Current team: one developer working on Linux. The plan should fit a solo workflow.
+- Keep the existing C++ simulation core headless and engine-independent where practical; connect it to Godot through a small, stable interface after the simulation loop is ready for GUI play.
 - Focus the base game on production, inventory, internal company transfers, logistics, and simple market outlets.
-
-The Linux developer can continue working on Linux. The team should use the same pinned Unreal version, test the core on both operating systems, package authoritative Windows builds on Windows, and test those builds through Proton.
 
 ## Production and Factory Model
 
@@ -72,17 +71,35 @@ Land mechanics are not needed in the current headless production prototype. Fixe
 ## Technical Direction
 
 - Use an engine-independent C++ simulation core where practical.
-- Keep economic state independent of Unreal Actors and rendered objects.
+- Keep economic state independent of Godot scene nodes and rendered objects.
 - Use fixed simulation ticks, stable IDs, integer money/quantities, deterministic processing order, and explicit inventory reservations.
-- Use Unreal for the 3D world, presentation, UI, and content workflows.
+- Use Godot for the 3D world, presentation, UI, and content workflows.
+- Build and validate Linux native first. Add other platforms only when the solo project has a concrete need and capacity.
 - Start single-threaded and profile before adding concurrency.
-- Test deterministic scenarios on Linux and Windows; test packaged Windows builds through Proton.
+- Keep deterministic scenario tests runnable from the existing Linux headless build.
+
+### Plainroot Integration
+
+- `~/projects/plainroot-de/plainroot-api` owns the reusable Plainroot libraries.
+- `~/projects/plainroot-de/plainroot-game` is the planned home for bridges from Godot to Plainroot libraries. The UI bridge owns drawing and input translation. Other Plainroot components can get their own bridges as needed.
+- This game owns its Godot scenes, game UI, and the adapter that exposes its C++ simulation to Godot. If the game uses Plainroot UI, it can consume the bridge from `plainroot-game` as a versioned Godot addon.
+
+### Art Tools and Asset Workflow
+
+- **Blender** for building models and reusable parts. Keep editable `.blend` files and export `.glb` files into the Godot project.
+- **Inkscape** for icons, signs, and product symbols. Use simple SVGs in Godot and export PNGs for artwork that uses SVG features Godot renders differently.
+- **GIMP** for raster edits, decals, and textures. Keep layered `.xcf` files when needed and export PNGs for Godot.
+- **Godot** for assembling the scene, setting up the camera, and building the interface. Keep editable art sources outside the Godot project folder and keep imported assets inside it.
+
+For the first furniture scene, start with simple 3D shapes and a fixed angled camera. Reuse a factory shell for timber, textile, and chair production. Distinguish them with signs and a few props such as log stacks, cotton bales, and pallets. Give the furniture store a distinct storefront. Check that each facility is recognizable at the camera distance used in play before adding detail.
+
+See the [asset creation plan](GAME_DESIGN_DOCUMENT.md#asset-creation-plan-for-the-furniture-scenario) for the modeling order and review checks.
 
 ## Current Prototype Status
 
 The repository now has a standalone C++17/CMake headless prototype with cell-budgeted factories, inventory and market-input modules, recipe-driven manufacturing, internal transfer cells, B2B/B2C sales points, and handling-unit storage capacity. The sample scenario exercises Factory A's timber chain, Factory B's textile chain, and Factory C's two-input chair recipe. Processing is deterministic and the runner reports factory stocks, sales, cash, and a state hash.
 
-This is still an early simulation slice. Product quality is tracked from raw-material purchase through inventory, production, internal transfers, and sales stock. Output quality is calculated as 80% quantity-weighted input-material quality and 20% company labor skill contribution (both on a 0–100 contribution scale); labor skill itself is uncapped, starts at 50, and improves by one point per 1,000 completed batches. Idle time grants no experience. Paid training costs $500 per skill point. Current timber and cotton market grades are 90 and 85. B2C demand is divided among rich, middle-class, and poor consumers (default shares 20/50/30; configurable per regional demand rule). Their quality premiums are 50%, 20%, and 5% of reference price respectively, so poorer consumers are more price-sensitive. B2B demand remains price-based. Quality does not yet affect recipe choice. Population-derived demographic shares, regional preferences/events, land ownership, and Unreal integration remain unimplemented. The goods market abstracts external suppliers.
+This is still an early simulation slice. Product quality is tracked from raw-material purchase through inventory, production, internal transfers, and sales stock. Output quality is calculated as 80% quantity-weighted input-material quality and 20% company labor skill contribution (both on a 0–100 contribution scale); labor skill itself is uncapped, starts at 50, and improves by one point per 1,000 completed batches. Idle time grants no experience. Paid training costs $500 per skill point. Current timber and cotton market grades are 90 and 85. B2C demand is divided among rich, middle-class, and poor consumers (default shares 20/50/30; configurable per regional demand rule). Their quality premiums are 50%, 20%, and 5% of reference price respectively, so poorer consumers are more price-sensitive. B2B demand remains price-based. Quality does not yet affect recipe choice. Population-derived demographic shares, regional preferences/events, land ownership, and Godot integration remain unimplemented. The goods market abstracts external suppliers.
 
 The recipe catalog includes experimental alternatives for boards and chairs. Bulk-cut boards favor lower processing cost per board at slower throughput; rapid-cut boards favor throughput. Economy and express chairs similarly trade processing cost and production time, with express production consuming more beams. These remain prototype recipe economics; demographic preferences affect B2C outlet selection, while alternate recipes remain available in the catalog rather than wired into additional production lines.
 
