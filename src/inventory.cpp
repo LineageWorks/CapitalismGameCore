@@ -95,6 +95,16 @@ bool Inventory::add_stock(Product product, Quantity amount, Money total_value, Q
     quality_[product]=blended_quality;
     return true;
 }
+bool Inventory::receive_reserved_stock(Product product, Quantity quantity, Money total_value, Quality quality)
+{
+    const auto units = product_definition(product).handling_units;
+    if (quantity <= 0 || quantity > reserved_capacity() / units) return false;
+    const auto handling = quantity * units;
+    reserved_capacity_handling_units_ -= handling;
+    if (add_stock(product, quantity, total_value, quality)) return true;
+    reserved_capacity_handling_units_ += handling;
+    return false;
+}
 bool Inventory::remove_stock(Product product, Quantity amount)
 {
     return remove_stock(product, amount, nullptr);

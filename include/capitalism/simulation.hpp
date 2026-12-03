@@ -12,8 +12,8 @@
 
 namespace capitalism::sim {
 
-// Quantities are physical product units; Money is an integer in the prototype's
-// abstract currency. Inventory capacities and handling limits use handling units.
+// Quantities are physical product units. Money is an integer count of cents,
+// with 100 cents per dollar. Inventory capacities and throughput use handling units.
 using Tick = std::uint64_t;
 using Quantity = std::int64_t;
 using Money = std::int64_t;
@@ -28,10 +28,13 @@ using ShipmentId = Id;
 constexpr std::uint8_t kMaxFactoryCells = 20;
 constexpr std::size_t kMaxSaleInventoryConnections = 2;
 constexpr Quantity kMaxMarketDemandPerTick = 1'000'000'000;
+constexpr Money kCentsPerDollar = 100;
 constexpr Money kMaxMarketPrice = 1'000'000'000;
 // Fixed-point precision used to carry fractional market demand across ticks.
 constexpr Quantity kDemandFractionScale = 1'000'000;
 constexpr Money kVictoryNetProfit = 1'000'000;
+constexpr Money kFurnitureStartingCash = 50'000 * kCentsPerDollar;
+constexpr Money kFurnitureProfitTarget = 500'000 * kCentsPerDollar;
 constexpr Quality kMaxProductQuality = 100;
 constexpr Quality kDefaultProductQuality = 100;
 constexpr Quality kMaterialQualityWeightPercent = 80;
@@ -101,6 +104,7 @@ enum class GameOutcome : std::uint8_t {
 };
 
 std::string_view game_outcome_name(GameOutcome outcome);
+std::string format_dollars(Money cents);
 
 struct ProductDefinition {
     Product product = Product::Logs;
@@ -149,6 +153,8 @@ public:
 
 private:
     friend class Simulation;
+
+    bool receive_reserved_stock(Product product, Quantity quantity, Money total_value, Quality quality);
 
     StorageType type_ = StorageType::Generic;
     Quantity capacity_handling_units_ = 0;
@@ -303,6 +309,7 @@ struct SimulationStats {
 class Simulation {
 public:
     Simulation() = default;
+    static constexpr unsigned save_version = 6;
 
     static Simulation make_three_factory_scenario();
     static Simulation make_furniture_scenario() { return make_three_factory_scenario(); }
@@ -368,8 +375,10 @@ public:
 
     Tick tick() const;
     GameOutcome outcome() const;
+    Money profit_target() const;
     CompanyId outcome_company() const;
     const std::string& outcome_reason() const;
+    std::string outcome_message() const;
     const SimulationStats& stats() const;
     const std::map<CompanyId, Company>& companies() const;
     const std::map<FactoryId, Factory>& factories() const;
@@ -416,7 +425,7 @@ private:
     void set_blocked(FactoryModule& module, BlockReason reason, std::string detail);
     void lose(CompanyId company, std::string reason);
     void check_victory(const Company& company);
-    void create_shipment(
+    bool create_shipment(
         std::optional<ModuleId> source_inventory,
         ModuleId destination_inventory,
         Product product,
@@ -428,6 +437,7 @@ private:
 
     Tick tick_ = 0;
     GameOutcome outcome_ = GameOutcome::InProgress;
+    Money profit_target_ = kVictoryNetProfit;
     CompanyId outcome_company_ = 0;
     std::string outcome_reason_;
     Id next_company_id_ = 1;

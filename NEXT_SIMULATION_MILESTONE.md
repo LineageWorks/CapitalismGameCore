@@ -16,7 +16,7 @@ tell whether sales are limited by demand, price, inputs, production, storage,
 shipping, or outlet capacity. Preserve deterministic simulation and keep this
 work headless.
 
-The recent game reviews show why this comes next: the $1M profit objective
+The recent game reviews show why this comes next: the profit objective (1,000,000 cents)
 rewards high beam prices in the tested scenario; higher configured chair demand
 sometimes fails to increase sales; and aggregate unmet demand obscures which
 product or channel is constrained. These are investigation targets, not

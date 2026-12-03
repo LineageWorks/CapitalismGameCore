@@ -42,14 +42,43 @@ bool Simulation::plan_output_storage(const FactoryModule& m,const Recipe& r,
 
 void Simulation::complete_production()
 {
-    for(auto& item:modules_){auto&m=item.second;if(!m.active_batch||m.active_batch->finish_tick>tick_)continue;
-        auto rit=recipes_.find(m.active_batch->recipe_id);if(rit==recipes_.end())continue;
-        for(const auto& allocation:m.active_batch->output_allocations)for(const auto& out:allocation.second){auto& inventory=*modules_.at(allocation.first).inventory;inventory.release_capacity(out.second*product_definition(out.first).handling_units);inventory.add_stock(out.first,out.second,m.active_batch->output_cost_allocations.at(allocation.first).at(out.first),m.active_batch->output_quality_allocations.at(allocation.first).at(out.first));stats_.units_produced+=out.second;}
-        auto& company=companies_.at(factories_.at(m.factory_id).owner);
-        if(company.labor_experience_batches<std::numeric_limits<std::uint64_t>::max())++company.labor_experience_batches;
-        if(company.labor_skill<std::numeric_limits<std::uint64_t>::max()&&
-           company.labor_experience_batches%kLaborBatchesPerSkillPoint==0)++company.labor_skill;
-        m.active_batch.reset();set_blocked(m,BlockReason::None,{});
+    for (auto& [id, module] : modules_) {
+        if (!module.active_batch || module.active_batch->finish_tick > tick_) continue;
+        const auto& batch = *module.active_batch;
+        std::map<ModuleId, Inventory> staged;
+        Quantity produced = stats_.units_produced;
+        bool complete = true;
+        for (const auto& [destination, outputs] : batch.output_allocations) {
+            auto& inventory = staged.emplace(destination, *modules_.at(destination).inventory).first->second;
+            for (const auto& [product, quantity] : outputs) {
+                if (quantity > std::numeric_limits<Quantity>::max() - produced ||
+                    !inventory.receive_reserved_stock(product, quantity,
+                        batch.output_cost_allocations.at(destination).at(product),
+                        batch.output_quality_allocations.at(destination).at(product))) {
+                    complete = false;
+                    break;
+                }
+                produced += quantity;
+            }
+            if (!complete) break;
+        }
+        if (!complete) {
+            set_blocked(module, BlockReason::CostOverflow, "cannot record finished stock or production totals");
+            continue;
+        }
+
+        for (auto& [destination, inventory] : staged)
+            modules_.at(destination).inventory = std::move(inventory);
+        stats_.units_produced = produced;
+        auto& company = companies_.at(factories_.at(module.factory_id).owner);
+        if (company.labor_experience_batches < std::numeric_limits<std::uint64_t>::max()) {
+            ++company.labor_experience_batches;
+            if (company.labor_experience_batches % kLaborBatchesPerSkillPoint == 0 &&
+                company.labor_skill < std::numeric_limits<std::uint64_t>::max())
+                ++company.labor_skill;
+        }
+        module.active_batch.reset();
+        set_blocked(module, BlockReason::None, {});
     }
 }
 void Simulation::process_market_inputs()
@@ -81,9 +110,15 @@ void Simulation::process_market_inputs()
                 std::to_string(total_cost)+", had "+std::to_string(company.cash)+")");
             return;
         }
-        // Purchase and freight costs are paid at dispatch, not at arrival.
+        if (company.operating_expenses > std::numeric_limits<Money>::max() - total_cost ||
+            stats_.market_transport_costs > std::numeric_limits<Money>::max() - transport_cost ||
+            !create_shipment({}, rule.destination_inventory, rule.product, qty,
+                rule.delivery_ticks, true, total_cost, rule.quality)) {
+            set_blocked(m, BlockReason::CostOverflow, "cannot record purchase dispatch");
+            continue;
+        }
+        // Charge purchases and freight once the shipment is dispatched.
         company.cash-=total_cost;company.operating_expenses+=total_cost;stats_.market_transport_costs+=transport_cost;
-        create_shipment({},rule.destination_inventory,rule.product,qty,rule.delivery_ticks,true,total_cost,rule.quality);
         set_blocked(m,BlockReason::WaitingForDelivery,"purchase and delivery dispatched");
     }
 }
@@ -118,7 +153,13 @@ void Simulation::process_internal_transfers()
                     cost_overflow=true;
                     break;
                 }
-                create_shipment(source,rule.destination_inventory,target.first,qty,rule.delivery_ticks,false,shipment_value,inv.quality(target.first));
+                if (company.operating_expenses > std::numeric_limits<Money>::max() - cost ||
+                    stats_.internal_transport_costs > std::numeric_limits<Money>::max() - cost ||
+                    !create_shipment(source, rule.destination_inventory, target.first, qty,
+                        rule.delivery_ticks, false, shipment_value, inv.quality(target.first))) {
+                    cost_overflow = true;
+                    break;
+                }
                 company.cash-=cost;company.operating_expenses+=cost;stats_.internal_transport_costs+=cost;
                 throughput-=handling;gap-=qty;dispatched=true;
                 if(throughput<=0)break;
@@ -144,8 +185,15 @@ void Simulation::process_sales(SaleChannel channel)
 {
     std::map<ModuleId,Quantity> remaining_handling;
     const auto expected_type=channel==SaleChannel::B2B?ModuleType::B2BSale:ModuleType::B2CSale;
-    for(const auto& item:modules_)if(item.second.type==expected_type&&item.second.enabled)
-        remaining_handling.emplace(item.first,item.second.max_handling_units_per_tick);
+    for (auto& [id, module] : modules_) {
+        if (module.type != expected_type) continue;
+        if (!module.enabled) {
+            set_blocked(module, BlockReason::Disabled, {});
+            continue;
+        }
+        remaining_handling.emplace(id, module.max_handling_units_per_tick);
+        set_blocked(module, BlockReason::NoDemand, "no order reached this outlet this tick");
+    }
     std::vector<MarketDemandRule> demands;
     for(const auto& entry:market_demand_)if(entry.first.first==channel)demands.push_back(entry.second);
     // Sales handling is shared across products. Rotate demand priority by tick
@@ -155,7 +203,7 @@ void Simulation::process_sales(SaleChannel channel)
         std::vector<FactoryModule*> eligible_outlets;
         for(auto& item:modules_){auto& m=item.second;
             if(m.type==expected_type&&m.enabled&&m.sale_offers.count(demand.product))eligible_outlets.push_back(&m);
-            else if(m.type==expected_type&&!m.enabled&&m.sale_offers.count(demand.product))set_blocked(m,BlockReason::Disabled,{});
+
         }
 
         // Rotate class order as well as tied sellers so neither demographics
@@ -254,10 +302,7 @@ void Simulation::process_sales(SaleChannel channel)
             }
 
             Quantity remaining=class_remaining[class_index];
-            if(remaining==0){
-                for(auto* outlet:outlets)set_blocked(*outlet,BlockReason::NoDemand,"price exceeds this demographic segment's tolerance");
-                continue;
-            }
+            if (remaining == 0) continue;
             for(auto* outlet:outlets){auto&m=*outlet;
                 auto offer=m.sale_offers.find(demand.product);
                 Quantity& handling=remaining_handling.at(m.id);
@@ -265,17 +310,24 @@ void Simulation::process_sales(SaleChannel channel)
                 bool cost_overflow=false;
                 for(auto inv_id:m.connected_inventories){auto& inv=*modules_.at(inv_id).inventory;Quantity q=std::min({remaining,inv.stock(demand.product),handling/handling_per_unit});if(!q)continue;
                     auto& company=companies_.at(factories_.at(m.factory_id).owner);
-                    Money sold_cost=0;
-                    if(!inv.cost_for_removal(demand.product,q,sold_cost)||company.cost_of_goods_sold>std::numeric_limits<Money>::max()-sold_cost){
-                        set_blocked(m,BlockReason::CostOverflow,"cannot record cost of goods sold");
+                    Money sold_cost = 0;
+                    Money revenue = 0;
+                    auto& units_sold = channel == SaleChannel::B2B ? stats_.units_sold_b2b : stats_.units_sold_b2c;
+                    if (!inv.cost_for_removal(demand.product, q, sold_cost) ||
+                        company.cost_of_goods_sold > std::numeric_limits<Money>::max() - sold_cost ||
+                        !multiply_cost(q, offer->second.unit_price, revenue) ||
+                        company.cash > std::numeric_limits<Money>::max() - revenue ||
+                        company.revenue > std::numeric_limits<Money>::max() - revenue ||
+                        company.units_sold > std::numeric_limits<Quantity>::max() - q ||
+                        units_sold > std::numeric_limits<Quantity>::max() - q) {
+                        set_blocked(m, BlockReason::CostOverflow, "cannot record sale income or cost");
                         cost_overflow=true;
                         break;
                     }
                     inv.remove_stock(demand.product,q);company.cost_of_goods_sold+=sold_cost;remaining-=q;handling-=q*handling_per_unit;
-                    Money revenue=q*offer->second.unit_price;company.cash+=revenue;company.revenue+=revenue;company.units_sold+=q;
-                    if(channel==SaleChannel::B2B)stats_.units_sold_b2b+=q;
-                    else {
-                        stats_.units_sold_b2c+=q;
+                    company.cash+=revenue;company.revenue+=revenue;company.units_sold+=q;
+                    units_sold += q;
+                    if(channel==SaleChannel::B2C) {
                         if(class_index==0)stats_.units_sold_rich+=q;
                         else if(class_index==1)stats_.units_sold_middle_class+=q;
                         else stats_.units_sold_poor+=q;
@@ -300,6 +352,7 @@ void Simulation::process_sales(SaleChannel channel)
 void Simulation::start_production()
 {
     for(auto& item:modules_){auto&m=item.second;if(m.type!=ModuleType::Manufacturing||!m.recipe_id)continue;
+        if (m.active_batch && m.active_batch->finish_tick <= tick_) continue;
         if(!m.enabled){set_blocked(m,BlockReason::Disabled,{});continue;}if(m.active_batch){set_blocked(m,BlockReason::ActiveBatch,"recipe is running");continue;}
         const auto& recipe=recipes_.at(*m.recipe_id);auto& company=companies_.at(factories_.at(m.factory_id).owner);
         std::map<ModuleId,std::map<Product,Quantity>> consumption,allocation;std::string detail;
@@ -311,7 +364,9 @@ void Simulation::start_production()
         for(const auto& consumed:consumption)for(const auto& product:consumed.second){Money input_cost=0;const auto quantity=product.second;const auto quality=modules_.at(consumed.first).inventory->quality(product.first);if(!modules_.at(consumed.first).inventory->cost_for_removal(product.first,quantity,input_cost)||!add_cost(batch_cost,input_cost,batch_cost))cost_valid=false;if(quantity>std::numeric_limits<Quantity>::max()-material_quantity||quantity>std::numeric_limits<Quantity>::max()/std::max<Quality>(1,quality)||quantity*quality>std::numeric_limits<Quantity>::max()-weighted_quality)cost_valid=false;else{material_quantity+=quantity;weighted_quality+=quantity*quality;}}
         Quantity output_units=0;
         for(const auto& assigned:allocation)for(const auto& product:assigned.second){if(output_units>std::numeric_limits<Quantity>::max()-product.second)cost_valid=false;else output_units+=product.second;}
-        if(!cost_valid||output_units<=0||material_quantity<=0){set_blocked(m,BlockReason::CostOverflow,"cannot calculate batch product costs or quality");continue;}
+        if(!cost_valid||output_units<=0||material_quantity<=0||
+            recipe.duration_ticks>std::numeric_limits<Tick>::max()-tick_||
+            company.operating_expenses>std::numeric_limits<Money>::max()-recipe.processing_cost){set_blocked(m,BlockReason::CostOverflow,"cannot calculate batch product costs or quality");continue;}
         if(company.cash<recipe.processing_cost){
             set_blocked(m,BlockReason::InsufficientCash,"production needs "+std::to_string(recipe.processing_cost)+
                 " cash; company has "+std::to_string(company.cash));

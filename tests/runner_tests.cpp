@@ -124,9 +124,10 @@ void test_runner_queries_and_actions()
     auto changed = runner.process_line("price " + std::to_string(sale_id) + " Chairs 130");
     require(changed.ok && changed.data_json.find("130") != std::string::npos,
         "valid price action should report the changed module");
+    const auto cash_before_training = runner.simulation().company(1).cash;
     const auto trained = runner.process_line("train 1 2");
     require(trained.ok && runner.simulation().company(1).labor_skill == 52 &&
-        runner.simulation().company(1).cash == 49000,
+        runner.simulation().company(1).cash == cash_before_training - 2 * kLaborTrainingCostPerSkillPoint,
         "training action should improve labor skill and deduct the configured training cost");
     require(trained.data_json.find("labor_skill") != std::string::npos,
         "training action should report the resulting skill in its observation");
@@ -162,6 +163,9 @@ void test_jsonl_contract_and_escaping()
     const auto response = runner.process_line("factories");
     const auto json = response.to_jsonl();
     require(json.find("\"schema_version\":1") != std::string::npos, "JSONL should identify schema version 1");
+    require(json.find("\"cents_per_dollar\":100") != std::string::npos, "JSONL declares its currency unit");
+    require(format_dollars(1000) == "$10.00" && format_dollars(1) == "$0.01" &&
+        format_dollars(-1) == "-$0.01", "human currency formatting is exact");
     require(json.find("\"ok\":true") != std::string::npos, "JSONL should expose success status");
     require(json.find("Line\\nBreak") != std::string::npos, "JSONL should escape control characters in names");
     const auto status=runner.process_line("status");
@@ -374,7 +378,7 @@ void test_cli_save_load_slots_round_trip_and_overwrite()
             std::ifstream file(directory / "slots" / "quickslot.sav", std::ios::binary);
             std::string header;
             std::getline(file, header);
-            require(header == "CAPITALISM_SIM_SAVE 5", "CLI save should use the versioned core format");
+            require(header == "CAPITALISM_SIM_SAVE 6", "CLI save should use the versioned core format");
         }
 
         require(runner.process_line("tick 10").ok, "game should continue after a save");
