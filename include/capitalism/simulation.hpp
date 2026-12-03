@@ -12,8 +12,8 @@
 
 namespace capitalism::sim {
 
-// Quantities are physical product units; Money is an integer in the prototype's
-// abstract currency. Inventory capacities and handling limits use handling units.
+// Quantities are physical product units. Money is an integer count of cents,
+// with 100 cents per dollar. Inventory capacities and throughput use handling units.
 using Tick = std::uint64_t;
 using Quantity = std::int64_t;
 using Money = std::int64_t;
@@ -28,6 +28,7 @@ using ShipmentId = Id;
 constexpr std::uint8_t kMaxFactoryCells = 20;
 constexpr std::size_t kMaxSaleInventoryConnections = 2;
 constexpr Quantity kMaxMarketDemandPerTick = 1'000'000'000;
+constexpr Money kCentsPerDollar = 100;
 constexpr Money kMaxMarketPrice = 1'000'000'000;
 // Fixed-point precision used to carry fractional market demand across ticks.
 constexpr Quantity kDemandFractionScale = 1'000'000;
@@ -101,6 +102,7 @@ enum class GameOutcome : std::uint8_t {
 };
 
 std::string_view game_outcome_name(GameOutcome outcome);
+std::string format_dollars(Money cents);
 
 struct ProductDefinition {
     Product product = Product::Logs;
@@ -372,6 +374,7 @@ public:
     GameOutcome outcome() const;
     CompanyId outcome_company() const;
     const std::string& outcome_reason() const;
+    std::string outcome_message() const;
     const SimulationStats& stats() const;
     const std::map<CompanyId, Company>& companies() const;
     const std::map<FactoryId, Factory>& factories() const;

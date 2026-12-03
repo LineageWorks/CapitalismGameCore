@@ -163,7 +163,7 @@ void test_market_purchase_delivery_and_cash_accounting()
     require(n.simulation.company(n.company).cash == 86, "goods and delivery cost should be charged at dispatch");
     require(n.simulation.company(n.company).operating_expenses == 14, "goods and delivery should be recorded as expenses");
     require(n.simulation.stats().market_transport_costs == 6, "market transport stats should use handling units");
-    require(n.simulation.summary().find("transport(market/internal)=6/0") != std::string::npos,
+    require(n.simulation.summary().find("transport(market/internal)=$0.06/$0.00") != std::string::npos,
         "summary should expose separate market and internal transport costs");
 
     n.simulation.step();

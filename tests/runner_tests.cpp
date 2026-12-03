@@ -162,6 +162,9 @@ void test_jsonl_contract_and_escaping()
     const auto response = runner.process_line("factories");
     const auto json = response.to_jsonl();
     require(json.find("\"schema_version\":1") != std::string::npos, "JSONL should identify schema version 1");
+    require(json.find("\"cents_per_dollar\":100") != std::string::npos, "JSONL declares its currency unit");
+    require(format_dollars(1000) == "$10.00" && format_dollars(1) == "$0.01" &&
+        format_dollars(-1) == "-$0.01", "human currency formatting is exact");
     require(json.find("\"ok\":true") != std::string::npos, "JSONL should expose success status");
     require(json.find("Line\\nBreak") != std::string::npos, "JSONL should escape control characters in names");
     const auto status=runner.process_line("status");

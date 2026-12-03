@@ -339,7 +339,7 @@ std::string factory_text(const Simulation& simulation, const Factory& factory)
             for (const auto& allocation : module.active_batch->output_cost_allocations)
                 for (const auto& cost : allocation.second) batch_value += cost.second;
             out << " batch finishes tick " << module.active_batch->finish_tick
-                << " output value " << batch_value;
+                << " output value " << format_dollars(batch_value);
         }
         if (module.recipe_id) out << " recipe #" << *module.recipe_id;
         if (module.inventory) {
@@ -347,11 +347,11 @@ std::string factory_text(const Simulation& simulation, const Factory& factory)
                 << module.inventory->reserved_capacity() << '/' << module.inventory->capacity();
             for (const auto& stock : module.inventory->stock_by_product())
         out << ' ' << product_name(stock.first) << '=' << stock.second << " (quality " << unsigned(module.inventory->quality(stock.first)) << ", unit cost "
-                << module.inventory->unit_cost(stock.first) << ", value "
-                << module.inventory->stock_value(stock.first) << ')';
+                << format_dollars(module.inventory->unit_cost(stock.first)) << ", value "
+                << format_dollars(module.inventory->stock_value(stock.first)) << ')';
         }
         for (const auto& offer : module.sale_offers)
-            out << " offer " << product_name(offer.first) << " @ " << offer.second.unit_price;
+            out << " offer " << product_name(offer.first) << " @ " << format_dollars(offer.second.unit_price);
         if (module.block_reason != BlockReason::None)
             out << " | " << block_reason_name(module.block_reason) << ": " << module.block_detail;
         out << '\n';
@@ -365,6 +365,7 @@ std::string CommandResult::to_jsonl() const
 {
     std::ostringstream out;
     out << "{\"schema_version\":1,\"ok\":" << (ok ? "true" : "false")
+        << ",\"cents_per_dollar\":" << kCentsPerDollar
         << ",\"command\":" << json_string(command)
         << ",\"tick\":" << tick
         << ",\"state_hash\":" << json_string(state_hash);
@@ -411,9 +412,9 @@ CommandResult Runner::process_line(std::string_view line)
     } else {
     switch (command.type) {
     case CommandType::Help:
-        data << "{\"runner_commands\":[\"/help\",\"/save <slot>\",\"/load <slot>\",\"/quit\"],\"game_commands\":[\"status\",\"factories\",\"recipes\",\"build <company-id> <chair-recipe-id>\",\"factory <id>\",\"inventory <module-id>\",\"shipments\",\"tick [count]\",\"module <id> enable|disable\",\"price <id> <product> <price>\",\"recipe <module-id> <recipe-id>\",\"train <company-id> <skill-points>\"]}";
+        data << "{\"runner_commands\":[\"/help\",\"/save <slot>\",\"/load <slot>\",\"/quit\"],\"game_commands\":[\"status\",\"factories\",\"recipes\",\"build <company-id> <chair-recipe-id>\",\"factory <id>\",\"inventory <module-id>\",\"shipments\",\"tick [count]\",\"module <id> enable|disable\",\"price <id> <product> <cents>\",\"recipe <module-id> <recipe-id>\",\"train <company-id> <skill-points>\"]}";
         text << "Runner: /help, /save <slot>, /load <slot>, /quit\n"
-             << "Game: status, factories, recipes, build <company-id> <chair-recipe-id>, factory <id>, inventory <module-id>, shipments, tick [count], module <id> enable|disable, price <id> <product> <price>, recipe <module-id> <recipe-id>, train <company-id> <skill-points>\n";
+             << "Game: status, factories, recipes, build <company-id> <chair-recipe-id>, factory <id>, inventory <module-id>, shipments, tick [count], module <id> enable|disable, price <id> <product> <cents>, recipe <module-id> <recipe-id>, train <company-id> <skill-points>\n";
         break;
     case CommandType::Status: {
         const auto& stats = simulation_.stats();
@@ -435,7 +436,7 @@ CommandResult Runner::process_line(std::string_view line)
         }
         data << "],\"outcome\":{\"status\":" << json_string(game_outcome_name(simulation_.outcome()))
              << ",\"company_id\":" << simulation_.outcome_company()
-             << ",\"reason\":" << json_string(simulation_.outcome_reason()) << "},\"produced\":" << stats.units_produced
+             << ",\"reason\":" << json_string(simulation_.outcome_message()) << "},\"produced\":" << stats.units_produced
              << ",\"purchased\":" << stats.units_purchased
              << ",\"transferred\":" << stats.units_transferred
              << ",\"sold_b2b\":" << stats.units_sold_b2b
@@ -509,22 +510,23 @@ CommandResult Runner::process_line(std::string_view line)
             for(const auto& input:recipe.inputs)text << input.second << ' ' << product_name(input.first) << " + ";
             text << "-> ";
             for(const auto& output:recipe.outputs)text << output.second << ' ' << product_name(output.first) << ' ';
-            text << "| " << recipe.duration_ticks << " ticks | processing $" << recipe.processing_cost << '\n';
+            text << "| " << recipe.duration_ticks << " ticks | processing " << format_dollars(recipe.processing_cost) << '\n';
         }
         data << "]}";
         break;
     }
     case CommandType::BuildFactory: {
         const auto factory_id=simulation_.build_chair_factory(command.id,command.secondary_id);
-        if(!factory_id)invalid("factory build rejected: requires $35,000 cash, a chair recipe using beams and textiles, and an active chair market");
+        if(!factory_id)invalid("factory build rejected: requires " + format_dollars(kFactoryConstructionCost + kFactoryMinimumCashReserve) +
+            " cash, a chair recipe using beams and textiles, and an active chair market");
         else{
             data << "{\"factory_id\":" << factory_id->first << ",\"store_id\":" << factory_id->second
                  << ",\"company_id\":" << command.id
                  << ",\"recipe_id\":" << command.secondary_id << ",\"construction_cost\":" << kFactoryConstructionCost << '}';
             text << "Built factory " << factory_id->first << " and store " << factory_id->second
                  << " for company " << command.id
-                 << " using recipe " << command.secondary_id << " (construction cost $"
-                 << kFactoryConstructionCost << ").\n";
+                 << " using recipe " << command.secondary_id << " (construction cost "
+                 << format_dollars(kFactoryConstructionCost) << ").\n";
         }
         break;
     }
@@ -550,8 +552,8 @@ CommandResult Runner::process_line(std::string_view line)
             for (const auto& item : inventory.stock_by_product())
                 text << "  " << product_name(item.first) << ": " << item.second
                      << " | quality " << unsigned(inventory.quality(item.first))
-                     << " | unit cost " << inventory.unit_cost(item.first)
-                     << " | stock value " << inventory.stock_value(item.first) << '\n';
+                     << " | unit cost " << format_dollars(inventory.unit_cost(item.first))
+                     << " | stock value " << format_dollars(inventory.stock_value(item.first)) << '\n';
         }
         break;
     }
@@ -572,7 +574,7 @@ CommandResult Runner::process_line(std::string_view line)
                  << ",\"arrival_tick\":" << shipment.arrival_tick
                  << ",\"market_purchase\":" << (shipment.market_purchase ? "true" : "false") << '}';
             text << "Shipment " << shipment.id << ' ' << shipment.quantity << ' '
-                 << product_name(shipment.product) << " (quality " << unsigned(shipment.quality) << ", cost " << shipment.total_cost
+                 << product_name(shipment.product) << " (quality " << unsigned(shipment.quality) << ", cost " << format_dollars(shipment.total_cost)
                  << ") arrives tick " << shipment.arrival_tick << '\n';
         }
         data << "]}";
@@ -590,7 +592,7 @@ CommandResult Runner::process_line(std::string_view line)
             text << "Advanced " << advanced << " tick(s); now at tick " << simulation_.tick() << ".\n";
             if (simulation_.outcome() != GameOutcome::InProgress)
                 text << "Game over: " << game_outcome_name(simulation_.outcome()) << " — "
-                     << simulation_.outcome_reason() << "\n";
+                     << simulation_.outcome_message() << "\n";
         }
         break;
     case CommandType::SetModuleEnabled:
@@ -604,7 +606,7 @@ CommandResult Runner::process_line(std::string_view line)
         if (!simulation_.set_sale_price(command.id, command.product, command.price)) invalid("unknown sale module or product offer");
         else {
             data << "{\"module\":" << module_json(simulation_.module(command.id)) << '}';
-            text << "Set " << product_name(command.product) << " price to " << command.price << " on module " << command.id << ".\n";
+            text << "Set " << product_name(command.product) << " price to " << format_dollars(command.price) << " on module " << command.id << ".\n";
         }
         break;
     case CommandType::SetRecipe:

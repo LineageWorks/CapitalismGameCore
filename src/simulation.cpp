@@ -57,6 +57,16 @@ std::string_view game_outcome_name(GameOutcome outcome)
     return "unknown";
 }
 
+std::string format_dollars(Money cents)
+{
+    auto dollars = cents / kCentsPerDollar;
+    auto remainder = cents % kCentsPerDollar;
+    if (dollars < 0) dollars = -dollars;
+    if (remainder < 0) remainder = -remainder;
+    return std::string(cents < 0 ? "-$" : "$") + std::to_string(dollars) +
+        (remainder < 10 ? ".0" : ".") + std::to_string(remainder);
+}
+
 CompanyId Simulation::create_company(std::string name, Money cash)
 {
     if (cash < 0) throw std::invalid_argument("starting cash cannot be negative");
@@ -199,6 +209,15 @@ Tick Simulation::tick()const{return tick_;}
 GameOutcome Simulation::outcome()const{return outcome_;}
 CompanyId Simulation::outcome_company()const{return outcome_company_;}
 const std::string& Simulation::outcome_reason()const{return outcome_reason_;}
+
+std::string Simulation::outcome_message() const
+{
+    if (outcome_ == GameOutcome::Won)
+        return "earned at least " + format_dollars(kVictoryNetProfit) + " net profit";
+    if (outcome_ == GameOutcome::Lost)
+        return outcome_reason_ + " (amounts in cents)";
+    return outcome_reason_;
+}
 const SimulationStats& Simulation::stats()const{return stats_;}
 const std::map<CompanyId,Company>& Simulation::companies()const{return companies_;} const std::map<FactoryId,Factory>& Simulation::factories()const{return factories_;}
 const std::map<ModuleId,FactoryModule>& Simulation::modules()const{return modules_;} const std::map<RecipeId,Recipe>& Simulation::recipes()const{return recipes_;} const std::map<ShipmentId,Shipment>& Simulation::shipments()const{return shipments_;}
@@ -235,6 +254,7 @@ void Simulation::check_victory(const Company& company)
        company.cash-company.starting_cash>=kVictoryNetProfit){
         outcome_=GameOutcome::Won;
         outcome_company_=company.id;
+        // This legacy saved field is included in existing replay hashes.
         outcome_reason_="earned at least $1,000,000 net profit";
     }
 }
@@ -348,16 +368,16 @@ Simulation Simulation::make_recipe_competition_scenario()
 
 std::string Simulation::summary()const
 {
-    std::ostringstream o;o<<"Tick "<<tick_<<" | produced="<<stats_.units_produced<<" purchased="<<stats_.units_purchased<<" transferred="<<stats_.units_transferred<<" sold(B2B/B2C)="<<stats_.units_sold_b2b<<"/"<<stats_.units_sold_b2c<<" [rich/middle/poor="<<stats_.units_sold_rich<<"/"<<stats_.units_sold_middle_class<<"/"<<stats_.units_sold_poor<<"] unmet="<<stats_.unfilled_market_demand<<" transport(market/internal)="<<stats_.market_transport_costs<<"/"<<stats_.internal_transport_costs<<"\n";
-    if(outcome_!=GameOutcome::InProgress)o<<"Outcome: "<<game_outcome_name(outcome_)<<" (Company "<<outcome_company_<<") — "<<outcome_reason_<<"\n";
+    std::ostringstream o;o<<"Tick "<<tick_<<" | produced="<<stats_.units_produced<<" purchased="<<stats_.units_purchased<<" transferred="<<stats_.units_transferred<<" sold(B2B/B2C)="<<stats_.units_sold_b2b<<"/"<<stats_.units_sold_b2c<<" [rich/middle/poor="<<stats_.units_sold_rich<<"/"<<stats_.units_sold_middle_class<<"/"<<stats_.units_sold_poor<<"] unmet="<<stats_.unfilled_market_demand<<" transport(market/internal)="<<format_dollars(stats_.market_transport_costs)<<"/"<<format_dollars(stats_.internal_transport_costs)<<"\n";
+    if(outcome_!=GameOutcome::InProgress)o<<"Outcome: "<<game_outcome_name(outcome_)<<" (Company "<<outcome_company_<<") — "<<outcome_message()<<"\n";
     for(const auto& f:factories_){o<<"Factory "<<f.first<<" ("<<f.second.name<<") cells="<<unsigned(f.second.used_cells)<<"/"<<unsigned(f.second.cell_capacity)<<"\n";
         for(auto mid:f.second.modules){const auto&m=modules_.at(mid);o<<"  "<<m.name<<" ["<<module_type_name(m.type)<<"]";
-            if(m.inventory){for(const auto& stock:m.inventory->stock_by_product())o<<" "<<product_name(stock.first)<<"="<<stock.second<<" (quality "<<unsigned(m.inventory->quality(stock.first))<<", unit cost "<<m.inventory->unit_cost(stock.first)<<", value "<<m.inventory->stock_value(stock.first)<<")";}
+            if(m.inventory){for(const auto& stock:m.inventory->stock_by_product())o<<" "<<product_name(stock.first)<<"="<<stock.second<<" (quality "<<unsigned(m.inventory->quality(stock.first))<<", unit cost "<<format_dollars(m.inventory->unit_cost(stock.first))<<", value "<<format_dollars(m.inventory->stock_value(stock.first))<<")";}
             if(m.block_reason!=BlockReason::None) o<<" status="<<block_reason_name(m.block_reason)<<" ("<<m.block_detail<<")";
             o<<"\n";
         }
     }
-    for(const auto& c:companies_)o<<"Company "<<c.second.name<<" cash="<<c.second.cash<<" revenue="<<c.second.revenue<<" expenses="<<c.second.operating_expenses<<" COGS="<<c.second.cost_of_goods_sold<<" labor_skill="<<c.second.labor_skill<<" labor_batches="<<c.second.labor_experience_batches<<"\n";
+    for(const auto& c:companies_)o<<"Company "<<c.second.name<<" cash="<<format_dollars(c.second.cash)<<" revenue="<<format_dollars(c.second.revenue)<<" expenses="<<format_dollars(c.second.operating_expenses)<<" COGS="<<format_dollars(c.second.cost_of_goods_sold)<<" labor_skill="<<c.second.labor_skill<<" labor_batches="<<c.second.labor_experience_batches<<"\n";
     return o.str();
 }
 std::string Simulation::state_hash()const

@@ -22,10 +22,10 @@ The current prototype models:
 - Demographic quality premiums influence each segment's effective offer price; B2B demand remains price-only, and CLI status reports sales by demographic
 - Shared regional markets where equal-price outlets rotate sales priority by tick
 - Cash, revenue, purchasing/processing expenses, and transfer accounting
-- Terminal win/loss outcomes: win at $1,000,000 net profit over starting cash; lose on an unaffordable expense
+- Terminal win/loss outcomes: win at $10,000.00 net profit over starting cash; lose on an unaffordable expense
 - Integer weighted-average product costs carried through purchases, transport, production, and sales; inventory reports unit cost and total value, while COGS is informational and not charged twice
 - Product quality (0–100) carried through market purchases, inventory blending, production, and internal transfers; output is 80% material quality and 20% labor skill
-- Labor skill starts at 50, is uncapped, gains one point every 1,000 completed production batches (never from idle time), and can be trained for $500 per point
+- Labor skill starts at 50, is uncapped, gains one point every 1,000 completed production batches (never from idle time), and can be trained for $5.00 per point
 - Deterministic state hashing
 - Versioned simulation save/load through caller-owned C++ streams (format version 5; versions 1–4 remain readable)
 - A command-line scenario runner and buildable test target
@@ -54,7 +54,7 @@ module's recipe with `recipe <module-id> <recipe-id>`. In the chair-market
 prototype, `build <company-id> <chair-recipe-id>` constructs a standard
 two-line chair factory supplied by the input market and a separate furniture
 store supplied by the factory. The store sells chairs to regional consumers.
-Construction costs $25,000 and requires the company to retain at least $10,000
+Construction costs $250.00 and requires the company to retain at least $100.00
 afterward. This builder intentionally supports chair recipes
 using beams and textiles; it is not yet a general-purpose factory designer.
 
@@ -73,7 +73,11 @@ For agent clients, use JSON Lines responses (one JSON object per command):
 
 Commands are the same in both modes; JSONL mode writes no banner or progress
 text to stdout. Each response includes a schema version, success/error result,
-current tick, and deterministic state hash. A single `tick` command is limited
+current tick, and deterministic state hash. Prices, cash, costs, and other
+monetary integers in JSONL responses and saves are in cents. The
+`cents_per_dollar` field is 100. The CLI command `price 16 chairs 1000` sets
+the price to $10.00, which is how the human-readable interface displays it.
+A single `tick` command is limited
 to 1,000,000 ticks.
 
 To start the three-firm recipe competition experiment instead of the default
@@ -113,7 +117,7 @@ retail management beyond inventory and pricing, or individual consumers. Regiona
 resource-industry expansions, a Consumer Market expansion, multiplayer trade,
 and a stock market are future design directions, not implemented systems.
 
-The prototype objective is to earn at least $1,000,000 net profit over starting
+The prototype objective is to earn at least $10,000.00 net profit over starting
 cash. The company loses immediately when it attempts a purchase, delivery, or
 production charge it cannot afford. Once either outcome occurs, simulation
 ticks stop; the player can still inspect or save the final state, or load an
