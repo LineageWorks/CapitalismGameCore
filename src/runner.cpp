@@ -69,7 +69,7 @@ bool parse_product(const std::vector<std::string>& tokens, std::size_t begin,
         if (!name.empty()) name.push_back(' ');
         name += lowercase(tokens[i]);
     }
-    for (unsigned i = 0; i <= static_cast<unsigned>(Product::FrozenFish); ++i) {
+    for (unsigned i = 0; i <= static_cast<unsigned>(Product::Tables); ++i) {
         const auto candidate = lowercase(std::string(product_name(static_cast<Product>(i))));
         if (name == candidate) {
             product = static_cast<Product>(i);
@@ -78,7 +78,7 @@ bool parse_product(const std::vector<std::string>& tokens, std::size_t begin,
     }
     // Product names with spaces also accept common command-friendly separators.
     for (char& c : name) if (c == '_' || c == '-') c = ' ';
-    for (unsigned i = 0; i <= static_cast<unsigned>(Product::FrozenFish); ++i) {
+    for (unsigned i = 0; i <= static_cast<unsigned>(Product::Tables); ++i) {
         if (name == lowercase(std::string(product_name(static_cast<Product>(i))))) {
             product = static_cast<Product>(i);
             return true;

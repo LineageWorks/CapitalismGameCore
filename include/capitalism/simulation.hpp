@@ -59,6 +59,7 @@ enum class Product : std::uint8_t {
     Chairs,
     Milk,
     FrozenFish,
+    Tables,
 };
 
 enum class StorageType : std::uint8_t {
@@ -367,6 +368,9 @@ public:
     // and textiles from the open market and selling chairs to regional demand.
     // Construction is charged as an expense and preserves a minimum cash reserve.
     std::optional<std::pair<FactoryId, FactoryId>> build_chair_factory(CompanyId company, RecipeId recipe);
+    // Add a table line to a furniture factory that already supplies a store.
+    // The line shares the transfer's source inventory and the store's sales cell.
+    std::optional<ModuleId> add_table_line(ModuleId transfer, ModuleId retail_sales);
 
     // Tick phases: arrivals, batch completion, market purchases, internal
     // deliveries, B2B sales, B2C sales, then start eligible production batches.

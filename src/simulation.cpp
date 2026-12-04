@@ -27,7 +27,8 @@ const ProductDefinition& product_definition(Product product)
         {Product::Logs,"Logs",StorageType::Generic,2}, {Product::Boards,"Boards",StorageType::Generic,2},
         {Product::Beams,"Beams",StorageType::Generic,3}, {Product::Cotton,"Cotton",StorageType::Generic,1},
         {Product::Textile,"Textile",StorageType::Generic,2}, {Product::Chairs,"Chairs",StorageType::Generic,5},
-        {Product::Milk,"Milk",StorageType::Liquid,2}, {Product::FrozenFish,"Frozen fish",StorageType::Freezer,2}
+        {Product::Milk,"Milk",StorageType::Liquid,2}, {Product::FrozenFish,"Frozen fish",StorageType::Freezer,2},
+        {Product::Tables,"Tables",StorageType::Generic,5}
     };
     return definitions[static_cast<unsigned>(product)];
 }
@@ -205,6 +206,50 @@ std::optional<std::pair<FactoryId,FactoryId>> Simulation::build_chair_factory(Co
     owner.operating_expenses+=kFactoryConstructionCost;
     return std::make_pair(factory_id,store_id);
 }
+
+std::optional<ModuleId> Simulation::add_table_line(ModuleId transfer_id, ModuleId retail_id)
+{
+    const auto transfer = modules_.find(transfer_id);
+    const auto retail = modules_.find(retail_id);
+    const auto key = std::make_pair(SaleChannel::B2C, Product::Tables);
+    if (outcome_ != GameOutcome::InProgress || market_demand_.count(key) ||
+        transfer == modules_.end() || !transfer->second.internal_transfer ||
+        retail == modules_.end() || retail->second.type != ModuleType::B2CSale ||
+        !retail->second.sale_offers.count(Product::Chairs) || retail->second.sale_offers.count(Product::Tables))
+        return std::nullopt;
+
+    auto& route = *transfer->second.internal_transfer;
+    const auto& factory = factories_.at(transfer->second.factory_id);
+    const auto& store = retail->second;
+    auto& destination = modules_.at(route.destination_inventory);
+    const Quantity table_size = product_definition(Product::Tables).handling_units;
+    if (factory.used_cells >= factory.cell_capacity || route.source_inventories.size() != 1 ||
+        !route.target_stock.count(Product::Chairs) || route.target_stock.count(Product::Tables) ||
+        route.max_handling_units_per_tick < table_size || store.max_handling_units_per_tick < table_size ||
+        std::find(store.connected_inventories.begin(), store.connected_inventories.end(),
+            route.destination_inventory) == store.connected_inventories.end() ||
+        !destination.inventory->accepts(Product::Tables) || destination.inventory->capacity() < table_size)
+        return std::nullopt;
+
+    const auto stock_id = route.source_inventories.front();
+    const auto& stock = *modules_.at(stock_id).inventory;
+    const Quantity beams_per_table = 2;
+    if (!stock.accepts(Product::Beams) || stock.capacity() <
+        std::max(table_size, beams_per_table * product_definition(Product::Beams).handling_units))
+        return std::nullopt;
+
+    constexpr Money reference_price = 240;
+    const auto recipe = create_recipe("Assemble table", {{Product::Beams, beams_per_table}},
+        {{Product::Tables, 1}}, 6, 20);
+    const auto line = add_manufacturing_cell(factory.id, "Table production", recipe, {stock_id}, {stock_id});
+    route.target_stock.emplace(Product::Tables, 4);
+    destination.name = "Retail furniture inventory";
+    retail->second.name = "Local furniture sales";
+    retail->second.sale_offers.emplace(Product::Tables, SaleOffer{reference_price});
+    set_market_demand({SaleChannel::B2C, Product::Tables, 1, reference_price});
+    return line;
+}
+
 Tick Simulation::tick()const{return tick_;}
 GameOutcome Simulation::outcome()const{return outcome_;}
 CompanyId Simulation::outcome_company()const{return outcome_company_;}

@@ -10,7 +10,7 @@ The current executable is a headless C++17 prototype of the revised factory-modu
 
 The current prototype models:
 
-- Logs, beams, cotton, textile, and chairs
+- Logs, beams, cotton, textile, chairs, and tables
 - Three factories with timber, textile, and furniture production
 - Single- and multi-input production recipes
 - Generic, liquid, and freezer storage compatibility with handling-unit capacity
@@ -57,6 +57,11 @@ store supplied by the factory. The store sells chairs to regional consumers.
 Construction costs $250.00 and requires the company to retain at least $100.00
 afterward. This builder intentionally supports chair recipes
 using beams and textiles; it is not yet a general-purpose factory designer.
+
+DasCapital also uses the core's table line action. It adds an independent
+manufacturing module that consumes beams. The line shares the existing
+furniture inventory and delivery route. The connected store keeps its chair
+offer and gains a separate table offer and regional demand.
 
 Named save slots use `/save <slot>` and `/load <slot>` (for example,
 `/save before-expansion`). Slots are stored as versioned `.sav` files in the

@@ -929,6 +929,53 @@ void test_furniture_starts_with_its_cash_and_profit_target()
         "the new target is enforced as profit above starting cash");
 }
 
+void test_table_line_uses_existing_supply_and_shop()
+{
+    auto simulation = Simulation::make_furniture_scenario();
+    const auto company = simulation.companies().begin()->first;
+    const auto find_module = [&](std::string_view name) {
+        const auto entry = std::find_if(simulation.modules().begin(), simulation.modules().end(),
+            [&](const auto& item) { return item.second.name == name; });
+        require(entry != simulation.modules().end(), "test module should exist");
+        return entry->first;
+    };
+    const auto chairs = find_module("Chair production");
+    const auto transfer = find_module("Supply Downtown Furniture Store");
+    const auto retail = find_module("Local chair sales");
+    const auto baseline = simulation.state_hash();
+    require(!simulation.add_table_line(retail, transfer) && simulation.state_hash() == baseline,
+        "rejected installation leaves the scenario unchanged");
+    const auto line = simulation.add_table_line(transfer, retail);
+    require(line && simulation.module(*line).input_inventories == simulation.module(chairs).input_inventories,
+        "a second production line shares the chair line's input inventory");
+    const auto configured = simulation.state_hash();
+    require(!simulation.add_table_line(transfer, retail) && simulation.state_hash() == configured,
+        "retrying installation does not duplicate the line or change the state");
+    const auto& offers = simulation.module(retail).sale_offers;
+    require(offers.at(Product::Chairs).unit_price == 120 && simulation.set_sale_price(retail, Product::Tables, 275),
+        "the original outlet keeps its chair offer and prices tables separately");
+
+    require(simulation.set_module_enabled(chairs, false), "pause chairs to isolate table revenue");
+    require(simulation.set_module_enabled(find_module("Wholesale beams"), false), "pause timber sales to isolate table revenue");
+    bool shipped = false;
+    for (int tick = 0; tick < 100 && !shipped; ++tick) {
+        simulation.step();
+        shipped = std::any_of(simulation.shipments().begin(), simulation.shipments().end(),
+            [](const auto& entry) { return entry.second.product == Product::Tables; });
+    }
+    require(shipped, "tables travel through the existing store delivery route");
+    std::stringstream document;
+    simulation.save(document);
+    auto restored = Simulation::load(document);
+    require(restored.state_hash() == simulation.state_hash(), "the new product and in-flight tables round trip");
+    simulation.run(100);
+    restored.run(100);
+    require(simulation.stats().units_sold_b2c > 0 &&
+        simulation.company(company).revenue == simulation.stats().units_sold_b2c * 275,
+        "table sales are credited at their own price");
+    require(simulation.state_hash() == restored.state_hash(), "restored production and table sales continue deterministically");
+}
+
 void test_legacy_save_resumes_with_its_original_target()
 {
     Simulation original;
@@ -1357,6 +1404,7 @@ int main()
         {"profit target wins and terminal state persists",test_profit_target_wins_and_persists_terminal_state},
         {"furniture starting cash and victory target",test_furniture_starts_with_its_cash_and_profit_target},
         {"legacy save keeps the original profit target",test_legacy_save_resumes_with_its_original_target},
+        {"table production shares the existing furniture supply and shop",test_table_line_uses_existing_supply_and_shop},
         {"three-factory deterministic end-to-end scenario",test_scenario_determinism_and_end_to_end_flow},
         {"board and chair recipe cost/throughput tradeoffs",test_board_and_chair_recipe_variants_offer_cost_throughput_tradeoffs},
         {"long-run scenario buffers leave finished-goods capacity",test_scenario_input_targets_leave_room_for_finished_goods},

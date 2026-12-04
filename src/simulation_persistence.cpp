@@ -67,7 +67,7 @@ std::map<Product, Quantity> read_product_quantity_map(std::istream& in, bool all
     std::map<Product, Quantity> values;
     const auto count = read_count(in);
     for (std::size_t i = 0; i < count; ++i) {
-        const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::FrozenFish), "product");
+        const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::Tables), "product");
         Quantity quantity = 0;
         read_value(in, quantity);
         if (quantity < 0 || (!allow_zero && quantity == 0) || !values.emplace(product, quantity).second)
@@ -142,7 +142,7 @@ std::map<ModuleId, std::map<Product, Money>> read_nested_costs(std::istream& in)
         const auto product_count = read_count(in);
         std::map<Product, Money> products;
         for (std::size_t j = 0; j < product_count; ++j) {
-            const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::FrozenFish), "product");
+            const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::Tables), "product");
             Money cost = 0;
             read_value(in, cost);
             if (cost < 0 || !products.emplace(product, cost).second)
@@ -175,7 +175,7 @@ std::map<ModuleId, std::map<Product, Quality>> read_nested_qualities(std::istrea
         const auto product_count = read_count(in);
         std::map<Product, Quality> products;
         for (std::size_t j = 0; j < product_count; ++j) {
-            const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::FrozenFish), "product");
+            const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::Tables), "product");
             const auto quality = read_enum<Quality>(in, kMaxProductQuality, "product quality");
             if (!products.emplace(product, quality).second) throw std::runtime_error("duplicate product in output quality map");
         }
@@ -386,7 +386,7 @@ Simulation Simulation::load(std::istream& in)
             Inventory inventory(storage, capacity);
             const auto stocks = read_count(in);
             for (std::size_t j = 0; j < stocks; ++j) {
-                const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::FrozenFish), "product");
+                const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::Tables), "product");
                 Quantity quantity = 0; Money value_cost = 0; Quality quality = kDefaultProductQuality;
                 read_value(in, quantity); read_value(in, value_cost);
                 if (version >= 4) quality = read_enum<Quality>(in, kMaxProductQuality, "inventory quality");
@@ -402,7 +402,7 @@ Simulation Simulation::load(std::istream& in)
         read_value(in, has_value);
         if (has_value) {
             MarketInputRule rule;
-            read_value(in, rule.destination_inventory); rule.product = read_enum<Product>(in, static_cast<unsigned>(Product::FrozenFish), "product");
+            read_value(in, rule.destination_inventory); rule.product = read_enum<Product>(in, static_cast<unsigned>(Product::Tables), "product");
             read_value(in, rule.target_stock); read_value(in, rule.max_order_per_tick); read_value(in, rule.unit_price);
             read_value(in, rule.delivery_ticks); read_value(in, rule.delivery_cost_per_handling_unit);
             if (version >= 4) rule.quality = read_enum<Quality>(in, kMaxProductQuality, "market input quality");
@@ -418,7 +418,7 @@ Simulation Simulation::load(std::istream& in)
         }
         const auto offers = read_count(in);
         for (std::size_t j = 0; j < offers; ++j) {
-            const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::FrozenFish), "product");
+            const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::Tables), "product");
             SaleOffer offer; read_value(in, offer.unit_price);
             if (!value.sale_offers.emplace(product, offer).second) throw std::runtime_error("duplicate sale offer in save");
         }
@@ -445,7 +445,7 @@ Simulation Simulation::load(std::istream& in)
         bool has_source = false;
         read_value(in, value.id); read_value(in, has_source);
         if (has_source) { ModuleId source = 0; read_value(in, source); value.source_inventory = source; }
-        read_value(in, value.destination_inventory); value.product = read_enum<Product>(in, static_cast<unsigned>(Product::FrozenFish), "product");
+        read_value(in, value.destination_inventory); value.product = read_enum<Product>(in, static_cast<unsigned>(Product::Tables), "product");
         read_value(in, value.quantity); read_value(in, value.total_cost);
         if (version >= 4) value.quality = read_enum<Quality>(in, kMaxProductQuality, "shipment quality");
         read_value(in, value.dispatch_tick);
@@ -458,7 +458,7 @@ Simulation Simulation::load(std::istream& in)
     for (std::size_t i = 0; i < count; ++i) {
         MarketDemandRule rule;
         rule.channel = read_enum<SaleChannel>(in, static_cast<unsigned>(SaleChannel::B2C), "sale channel");
-        rule.product = read_enum<Product>(in, static_cast<unsigned>(Product::FrozenFish), "product");
+        rule.product = read_enum<Product>(in, static_cast<unsigned>(Product::Tables), "product");
         read_value(in, rule.units_per_tick); read_value(in, rule.reference_price);
         if (version >= 5) {
             unsigned rich = 0, middle = 0, poor = 0;
@@ -477,7 +477,7 @@ Simulation Simulation::load(std::istream& in)
         count = read_count(in);
         for (std::size_t i = 0; i < count; ++i) {
             const auto channel = read_enum<SaleChannel>(in, static_cast<unsigned>(SaleChannel::B2C), "sale channel");
-            const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::FrozenFish), "product");
+            const auto product = read_enum<Product>(in, static_cast<unsigned>(Product::Tables), "product");
             std::array<Quantity, 3> remainders{};
             if (version >= 5) {
                 for (auto& remainder : remainders) read_value(in, remainder);
