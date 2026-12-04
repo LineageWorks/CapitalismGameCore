@@ -911,8 +911,8 @@ void test_furniture_starts_with_its_cash_and_profit_target()
     const auto company = simulation.companies().begin()->first;
     require(simulation.company(company).starting_cash == 50'000 * kCentsPerDollar,
         "a new furniture run starts with $50,000");
-    require(simulation.profit_target() == 500'000 * kCentsPerDollar,
-        "a new furniture run targets $500,000 net profit");
+    require(simulation.profit_target() == 1'000'000 * kCentsPerDollar,
+        "a new furniture run targets $1,000,000 net profit");
     const auto outlet = std::find_if(simulation.modules().begin(), simulation.modules().end(),
         [](const auto& entry) { return entry.second.type == ModuleType::B2CSale; })->first;
     simulation.set_market_demand({SaleChannel::B2C, Product::Chairs, 100, simulation.profit_target()});

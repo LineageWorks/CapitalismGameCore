@@ -123,10 +123,10 @@ retail management beyond inventory and pricing, or individual consumers. Regiona
 resource-industry expansions, a Consumer Market expansion, multiplayer trade,
 and a stock market are future design directions, not implemented systems.
 
-New furniture runs start with $50,000 and target $500,000 net profit, so victory
-requires at least $550,000 in cash. The recipe competition retains its $10,000
-net profit target. Saves carry their original target. Earlier saves use the
-$10,000 target from their original format. The company loses immediately when
+New furniture runs start with $50,000 and target $1,000,000 net profit, so victory
+requires at least $1,050,000 in cash. The recipe competition retains its $10,000
+net profit target. Saves carry their original target. Saves that predate the
+profit target field use the legacy $10,000 target. The company loses immediately when
 it attempts a purchase, delivery, or production charge it cannot afford. Once either outcome occurs, simulation
 ticks stop; the player can still inspect or save the final state, or load an
 earlier save.
