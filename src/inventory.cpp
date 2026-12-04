@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 #include "capitalism/simulation.hpp"
 
 #include <limits>

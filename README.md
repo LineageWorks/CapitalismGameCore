@@ -146,3 +146,9 @@ for both existing scenarios. The CLI remains available for play and
 deterministic agent testing. Follow
 [demand calibration and bottleneck reporting](NEXT_SIMULATION_MILESTONE.md)
 for the simulation roadmap.
+
+## License
+
+The simulation, runner, tests, build scripts, and Blender asset generator are
+licensed under the [Mozilla Public License 2.0](LICENSE) (`MPL-2.0`).
+This grant covers the software source files marked with that identifier.
