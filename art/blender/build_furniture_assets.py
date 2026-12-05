@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+
 """Generate the editable furniture blockout and the timber factory pilot."""
 
 from pathlib import Path
