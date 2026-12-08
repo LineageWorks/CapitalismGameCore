@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
+/**
+ * @file
+ * @brief Simulation runner command handling and scenario selection for headless hosts.
+ *
+ * The runner maps text commands to simulation actions and supports a JSON
+ * Lines response mode for programmatic hosts.
+ */
+
 #pragma once
 
 #include "capitalism/simulation.hpp"

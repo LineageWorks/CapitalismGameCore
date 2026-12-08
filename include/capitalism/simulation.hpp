@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
+/**
+ * @file
+ * @brief Headless simulation state, tick advancement, scenarios, and versioned persistence.
+ *
+ * Advance simulation time explicitly in ticks. Monetary values are integer
+ * cents. Persistence reads and writes caller-provided C++ streams.
+ */
+
 #pragma once
 
 #include <cstdint>
